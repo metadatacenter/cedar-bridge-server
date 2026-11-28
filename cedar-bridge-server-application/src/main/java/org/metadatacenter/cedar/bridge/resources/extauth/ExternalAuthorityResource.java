@@ -40,7 +40,11 @@ import java.util.Optional;
 import java.util.StringJoiner;
 import java.util.function.Supplier;
 
+import static org.metadatacenter.constant.CedarPathParameters.PP_AUTHORITY;
 import static org.metadatacenter.constant.CedarPathParameters.PP_ID;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_LIMIT;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_OFFSET;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_Q;
 
 /**
  * The bridge's external-authority surface: two routes, seven authorities.
@@ -90,6 +94,7 @@ import static org.metadatacenter.constant.CedarPathParameters.PP_ID;
 @Produces(MediaType.APPLICATION_JSON)
 @Tag(name = "External authorities")
 public class ExternalAuthorityResource extends CedarMicroserviceResource {
+  @Schema(name = "AuthorityVerificationRequest", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
   public record VerificationRequest(String iri) {}
 
   /** The default page size all seven have always used. */
@@ -100,17 +105,6 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
    * for any number of entries on the deployment's credentials.
    */
   static final int MAX_PAGE_SIZE = 500;
-
-  /**
-   * The refusal for the zero-based {@code page} and {@code pageSize} the route took before it took
-   * {@code limit} and {@code offset}, kept for the clients that still send them.
-   *
-   * <p>{@code pageSize} is rejected at {@code <= 1} rather than {@code < 1}, which is surprising —
-   * a page of one is refused — and is what all seven did. The contract test pins it, so changing
-   * it has to be a decision.
-   */
-  private static final String PAGINATION_ERROR =
-      "Invalid pagination parameters: page must be >= 0, pageSize must be > 1";
 
   private static final String AUTHORITY_ANSWER = "authorityAnswer";
 
@@ -175,13 +169,12 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
           + "and one whose answer cannot be read is a 502. An authority that has not finished loading "
           + "answers 503 with Retry-After rather than an empty result.")
   @ApiResponses({
-      @ApiResponse(responseCode = "200", description = "A page of matching entries, with the paging envelope and, "
-          + "for clients that still page by number, `found`, `page` and `pageSize`",
+      @ApiResponse(responseCode = "200", description = "A page of matching entries in the paging envelope, keyed "
+          + "by term IRI, with `found` saying whether the registry offered any",
           content = @Content(schema = @Schema(ref = "#/components/schemas/AuthoritySearchResults"))),
-      @ApiResponse(responseCode = "400", description = "The limit or offset is out of range, `page` is negative or "
-          + "`pageSize` is not greater than one, `page` times `pageSize` is beyond 2147483647, both kinds of paging "
-          + "were sent, or a paging parameter is not a number. The registry refusing the search with 400 is "
-          + "reported too (upstreamServerError).",
+      @ApiResponse(responseCode = "400", description = "The limit or offset is out of range, a paging parameter is "
+          + "not a number, or the request sent `page` or `pageSize`, which the route does not accept. The registry "
+          + "refusing the search with 400 is reported too (upstreamServerError).",
           content = @Content(schema = @Schema(implementation = CedarError.class))),
       @ApiResponse(responseCode = "404", description = UNKNOWN_AUTHORITY + ", or the registry answered the "
           + "search with 404 (upstreamServerError)",
@@ -197,58 +190,25 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
   })
   public Response searchByName(
       @Parameter(description = "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox`, `pmid`, `ror`, `rrid`. A segment no authority is registered under answers 404 naming the ones that are.", required = true)
-      @PathParam("authority") String segment,
+      @PathParam(PP_AUTHORITY) String segment,
       @Parameter(description = "The name to search for.")
-      @QueryParam("q") String query,
+      @QueryParam(QP_Q) String query,
       @Parameter(description = "How many entries to return, from 1 to 500. Defaults to 100.")
-      @QueryParam("limit") Optional<Integer> limit,
+      @QueryParam(QP_LIMIT) Optional<Integer> limit,
       @Parameter(description = "How many matching entries to skip. Defaults to 0. `nih-grant` refuses an offset "
           + "beyond 14999, the furthest NIH RePORTER pages.")
-      @QueryParam("offset") Optional<Integer> offset,
-      @Parameter(description = "Zero-based page number, for clients that page by number. Cannot be sent with "
-          + "`limit` or `offset`. Defaults to 0.")
-      @QueryParam("page") Integer page,
-      @Parameter(description = "Entries per page, for clients that page by number. Cannot be sent with `limit` "
-          + "or `offset`. Defaults to 100, and must be greater than one and at most 500.")
-      @QueryParam("pageSize") Integer pageSize) throws CedarException {
+      @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
 
     ExternalAuthority authority = authoritiesBySegment.get(segment);
     if (authority == null) {
       return unknownAuthority(segment);
     }
 
-    final int offsetVal;
-    final int limitVal;
-    boolean byNumber = page != null || pageSize != null;
-    if (byNumber && (limit.isPresent() || offset.isPresent())) {
-      return CedarResponse.badRequest()
-          .message("Send either limit and offset or page and pageSize, not both").build();
-    }
-    if (byNumber) {
-      int pageVal = (page != null) ? page : 0;
-      int pageSizeVal = (pageSize != null) ? pageSize : DEFAULT_PAGE_SIZE;
-      if (pageVal < 0 || pageSizeVal <= 1) {
-        return CedarResponse.badRequest().message(PAGINATION_ERROR).build();
-      }
-      if (pageSizeVal > MAX_PAGE_SIZE) {
-        return CedarResponse.badRequest()
-            .message("Invalid pagination parameters: pageSize must be at most " + MAX_PAGE_SIZE).build();
-      }
-      if (pageVal > Integer.MAX_VALUE / pageSizeVal) {
-        // Such a page starts beyond the largest offset an int holds. Multiplied out, the offset
-        // overflowed to a negative one, which reached the authority.
-        return CedarResponse.badRequest()
-            .message("Invalid pagination parameters: page times pageSize must be at most " + Integer.MAX_VALUE)
-            .build();
-      }
-      offsetVal = pageVal * pageSizeVal;
-      limitVal = pageSizeVal;
-    } else {
-      PagedQuery pagedQuery = new PagedQuery(DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE).limit(limit).offset(offset);
-      pagedQuery.validate();
-      offsetVal = pagedQuery.getOffset();
-      limitVal = pagedQuery.getLimit();
-    }
+    PagedQuery pagedQuery = new PagedQuery(DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE).limit(limit).offset(offset)
+        .queryParameters(uriInfo.getQueryParameters());
+    pagedQuery.validate();
+    final int offsetVal = pagedQuery.getOffset();
+    final int limitVal = pagedQuery.getLimit();
 
     AuthoritySearchAnswer answer;
     try {
@@ -270,11 +230,8 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
       return refused(authority, answer.statusCode(), null, authorityAnswer, answer.errors());
     }
 
-    // The links page by offset and limit. Built from the request as sent, a request paging by number
-    // gave links carrying both kinds of paging, which this route refuses.
-    String linkBase = uriInfo.getRequestUriBuilder().replaceQueryParam("page").replaceQueryParam("pageSize")
-        .build().toString();
-    AuthoritySearchPage body = new AuthoritySearchPage(answer, linkBase, limitVal, offsetVal);
+    AuthoritySearchPage body = new AuthoritySearchPage(answer, uriInfo.getRequestUri().toString(), limitVal,
+        offsetVal);
     return answered(body);
   }
 
@@ -313,7 +270,7 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
   })
   public Response details(
       @Parameter(description = "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox`, `pmid`, `ror`, `rrid`. A segment no authority is registered under answers 404 naming the ones that are.", required = true)
-      @PathParam("authority") String segment,
+      @PathParam(PP_AUTHORITY) String segment,
       @Parameter(description = "The identifier to resolve, as that registry spells it.", required = true)
       @PathParam(PP_ID) String id) throws CedarException {
 
@@ -362,7 +319,7 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
   @ApiResponse(responseCode = "200", description = "Semantic verification facts", content = @Content(schema = @Schema(implementation = AuthorityVerification.class)))
   @ApiResponse(responseCode = "400", description = "Malformed identifier or request shape", content = @Content(schema = @Schema(implementation = CedarError.class)))
   @ApiResponse(responseCode = "404", description = UNKNOWN_AUTHORITY, content = @Content(schema = @Schema(implementation = CedarError.class)))
-  public Response verify(@PathParam("authority") String segment, @Parameter(hidden = true) JsonNode request) {
+  public Response verify(@PathParam(PP_AUTHORITY) String segment, @Parameter(hidden = true) JsonNode request) {
     ExternalAuthority authority = authoritiesBySegment.get(segment);
     if (authority == null) return unknownAuthority(segment);
     if (request == null || !request.isObject() || request.size() != 1
