@@ -25,177 +25,6 @@
         "tags" : [ "Service" ]
       }
     },
-    "/datacite/create-doi" : {
-      "post" : {
-        "description" : "Register a DOI with DataCite from the metadata instance in the body, and record it on the artifact. `state` chooses between a draft, which can still be changed, and a published DOI, which is findable and permanent. The metadata is validated against the DataCite template first, and a failure is returned rather than half-registered. CEDAR chooses the DOI and records it for the artifact before it asks DataCite to register it, so a request repeated after a timeout or a failed recording continues with the same DOI rather than registering another. DataCite integration can be switched off by configuration, and every route here answers 400 when it is.",
-        "operationId" : "createDOI",
-        "parameters" : [ {
-          "description" : "Identifier of the artifact the DOI is for.",
-          "in" : "query",
-          "name" : "source_artifact_id",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "description" : "`draft` for a DOI that can still be changed, `publish` for a findable and permanent one.",
-          "in" : "query",
-          "name" : "state",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/InstanceArtifactDocument"
-              }
-            }
-          },
-          "description" : "The DataCite metadata to register, as an instance of the DataCite metadata template. It is validated against that template before anything is sent to DataCite.",
-          "required" : true
-        },
-        "responses" : {
-          "201" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DoiRegistration"
-                }
-              }
-            },
-            "description" : "The DOI, as registered",
-            "headers" : {
-              "Location" : {
-                "description" : "The DOI as a resolvable URL.",
-                "schema" : {
-                  "type" : "string",
-                  "format" : "uri"
-                },
-                "style" : "simple"
-              }
-            }
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "DataCite integration is disabled (dataCiteDOIDisabled), `state` is neither draft nor publish, the body is not JSON (malformedJsonRequestBody), the artifact is not eligible, the metadata failed validation (invalidInput, with the report in objects.validationResult), or DataCite refused the metadata (invalidInput, with DataCite's errors in objects.dataCiteErrors). The resource server refusing a read is also reported (upstreamServerError)."
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "The request carries no valid credentials, or the resource server refused a read (upstreamServerError)"
-          },
-          "403" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "The caller cannot edit the source artifact (noWriteAccessToArtifact), cannot read the source artifact or the DataCite template (upstreamServerError), or lacks the template read permission"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "The source artifact or DataCite template was not found"
-          },
-          "406" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "The request does not accept a JSON response"
-          },
-          "409" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "The artifact already has a findable DOI (doiAlreadyExists), which parameters.doi names. When DataCite has published it and the artifact does not yet carry it, parameters.reconciliationRequired is true. A draft request for such an artifact records nothing, and a publish request records the DOI on the artifact and answers 201. DataCite refusing the registration as a conflict is also a 409 (upstreamServerError, with DataCite's errors in objects.dataCiteErrors)."
-          },
-          "415" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "The body is not declared as JSON"
-          },
-          "429" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "The caller, or the reads the workflow makes of the resource server, exceeded the deployment's request rate"
-          },
-          "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "Internal server error"
-          },
-          "502" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "DataCite could not be reached, failed, refused the repository credentials this server holds, or limited this deployment's requests (upstreamServerError, with DataCite's errors in objects.dataCiteErrors when it gave any). The resource server's answer could not be used (upstreamServerError), or the DOI was published but could not be recorded on the artifact, which parameters.reconciliationRequired reports. Repeating the publish request records the DOI parameters.doi names and registers nothing at DataCite."
-          },
-          "503" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "The graph database or another service the request depends on is unavailable"
-          }
-        },
-        "security" : [ {
-          "api_key" : [ ]
-        } ],
-        "summary" : "Mint a DOI for an artifact",
-        "tags" : [ "DOIs" ]
-      }
-    },
     "/datacite/doi-form" : {
       "get" : {
         "description" : "Return everything the workbench needs to open the DOI form for one artifact: the DataCite metadata template, the source artifact, and either the draft DOI already started for it or a metadata instance pre-filled with what can be derived. Reads only; nothing is minted here. DataCite integration can be switched off by configuration, and every route here answers 400 when it is.",
@@ -437,6 +266,160 @@
           "api_key" : [ ]
         } ],
         "summary" : "Get a DOI's metadata from DataCite",
+        "tags" : [ "DOIs" ]
+      }
+    },
+    "/datacite/dois" : {
+      "post" : {
+        "description" : "Register a DOI with DataCite from the metadata instance in the body, and record it on the artifact. `state` chooses between a draft, which can still be changed, and a published DOI, which is findable and permanent. The metadata is validated against the DataCite template first, and a failure is returned rather than half-registered. CEDAR chooses the DOI and records it for the artifact before it asks DataCite to register it, so a request repeated after a timeout or a failed recording continues with the same DOI rather than registering another. DataCite integration can be switched off by configuration, and every route here answers 400 when it is.",
+        "operationId" : "createDoiRegistration",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DoiCreateRequest"
+              }
+            }
+          },
+          "description" : "The sourceArtifactId, desired state (draft or publish), and metadata instance. The metadata is validated against the DataCite template before anything is registered.",
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DoiRegistration"
+                }
+              }
+            },
+            "description" : "The DOI, as registered",
+            "headers" : {
+              "Location" : {
+                "description" : "The DOI as a resolvable URL.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uri"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "DataCite integration is disabled (dataCiteDOIDisabled), `state` is neither draft nor publish, the body is not JSON (malformedJsonRequestBody), the artifact is not eligible, the metadata failed validation (invalidInput, with the report in objects.validationResult), or DataCite refused the metadata (invalidInput, with DataCite's errors in objects.dataCiteErrors). The resource server refusing a read is also reported (upstreamServerError)."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The request carries no valid credentials, or the resource server refused a read (upstreamServerError)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The caller cannot edit the source artifact (noWriteAccessToArtifact), cannot read the source artifact or the DataCite template (upstreamServerError), or lacks the template read permission"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The source artifact or DataCite template was not found"
+          },
+          "406" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The request does not accept a JSON response"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The artifact already has a findable DOI (doiAlreadyExists), which parameters.doi names. When DataCite has published it and the artifact does not yet carry it, parameters.reconciliationRequired is true. A draft request for such an artifact records nothing, and a publish request records the DOI on the artifact and answers 201. DataCite refusing the registration as a conflict is also a 409 (upstreamServerError, with DataCite's errors in objects.dataCiteErrors)."
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The body is not declared as JSON"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The caller, or the reads the workflow makes of the resource server, exceeded the deployment's request rate"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Internal server error"
+          },
+          "502" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "DataCite could not be reached, failed, refused the repository credentials this server holds, or limited this deployment's requests (upstreamServerError, with DataCite's errors in objects.dataCiteErrors when it gave any). The resource server's answer could not be used (upstreamServerError), or the DOI was published but could not be recorded on the artifact, which parameters.reconciliationRequired reports. Repeating the publish request records the DOI parameters.doi names and registers nothing at DataCite."
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The graph database or another service the request depends on is unavailable"
+          }
+        },
+        "security" : [ {
+          "api_key" : [ ]
+        } ],
+        "summary" : "Mint a DOI for an artifact",
         "tags" : [ "DOIs" ]
       }
     },
@@ -1266,6 +1249,24 @@
             }
           }
         }
+      },
+      "DoiCreateRequest" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "properties" : {
+          "metadata" : {
+            "$ref" : "#/components/schemas/InstanceArtifactDocument"
+          },
+          "sourceArtifactId" : {
+            "type" : "string",
+            "description" : "Identifier of the source artifact"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "draft", "publish" ]
+          }
+        },
+        "required" : [ "metadata", "sourceArtifactId", "state" ]
       },
       "DoiFormStart" : {
         "type" : "object",

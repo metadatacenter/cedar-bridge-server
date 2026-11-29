@@ -112,11 +112,11 @@ public class BridgeRoutesRespondTest {
    */
   @Test
   public void theRenamedDoiReadsLeaveMintingInPlace() throws Exception {
-    Assertions.assertEquals(405, status("GET", "/datacite/create-doi?source_artifact_id=x"));
+    Assertions.assertEquals(405, status("GET", "/datacite/dois"));
     Assertions.assertEquals(404, status("GET", "/datacite/get-doi-metadata/abcd-1234"));
     Assertions.assertEquals(401, status("GET", "/datacite/doi-form?source_artifact_id=x"));
     Assertions.assertEquals(401, status("GET", "/datacite/doi-metadata/abcd-1234"));
-    Assertions.assertEquals(401, status("POST", "/datacite/create-doi?source_artifact_id=x&state=draft"));
+    Assertions.assertEquals(401, status("POST", "/datacite/dois"));
   }
 
   private static int status(String method, String pathAndQuery) throws Exception {
