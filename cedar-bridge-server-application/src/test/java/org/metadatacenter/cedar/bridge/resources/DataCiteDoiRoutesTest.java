@@ -232,7 +232,7 @@ class DataCiteDoiRoutesTest {
     String created = registered(NEW_DOI, "draft");
     dataCiteReplies.put(DataCiteCall.CREATE, new Reply(201, created));
 
-    Response response = resource.createDOI(SOURCE_ID, "draft", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("draft"));
 
     assertEquals(201, response.getStatus());
     assertEquals(URI.create("https://doi.org/" + NEW_DOI), response.getLocation());
@@ -269,7 +269,7 @@ class DataCiteDoiRoutesTest {
     String updated = registered(DRAFT_DOI, "findable");
     dataCiteReplies.put(DataCiteCall.UPDATE, new Reply(200, updated));
 
-    Response response = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("publish"));
 
     assertEquals(201, response.getStatus());
     assertEquals(URI.create("https://doi.org/" + DRAFT_DOI), response.getLocation());
@@ -314,7 +314,7 @@ class DataCiteDoiRoutesTest {
         ]}
         """));
 
-    Response response = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("publish"));
 
     assertEquals(400, response.getStatus());
     CedarError error = assertInstanceOf(CedarError.class, response.getEntity());
@@ -342,7 +342,7 @@ class DataCiteDoiRoutesTest {
         """;
     dataCiteReplies.put(DataCiteCall.CREATE, new Reply(409, conflict));
 
-    Response response = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("publish"));
 
     assertDataCiteRefusal(response, 409, 409, "DataCite refused the request with HTTP 409.\n"
         + "The request conflicts with the DOI's state.", conflict);
@@ -361,7 +361,7 @@ class DataCiteDoiRoutesTest {
         "{\"errors\": [{\"status\": \"404\", \"title\": \"The resource you are looking for doesn't exist.\"}]}"));
     dataCiteReplies.put(DataCiteCall.CREATE, new Reply(201, registered(DRAFT_DOI, "draft")));
 
-    Response response = resource.createDOI(SOURCE_ID, "draft", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("draft"));
 
     assertEquals(201, response.getStatus());
     assertEquals(DRAFT_DOI, entity(response).get("doiId"));
@@ -383,7 +383,7 @@ class DataCiteDoiRoutesTest {
     String failed = "{\"errors\": [{\"status\": \"" + status + "\", \"title\": \"Refused\"}]}";
     dataCiteReplies.put(DataCiteCall.CREATE, new Reply(status, failed));
 
-    Response response = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("publish"));
 
     assertDataCiteRefusal(response, 502, status, failureExplanation(status) + "\nRefused", failed);
     verifyNoInteractions(annotationWriter);
@@ -399,7 +399,7 @@ class DataCiteDoiRoutesTest {
     dataCiteReplies.put(DataCiteCall.DRAFT_LOOKUP, new Reply(200, "{\"data\": []}"));
     dataCiteReplies.put(DataCiteCall.CREATE, new Reply(201, registered(chosen, "draft")));
 
-    Response response = resource.createDOI(SOURCE_ID, "draft", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("draft"));
 
     assertEquals(201, response.getStatus());
     assertEquals(chosen, entity(response).get("doiId"));
@@ -408,7 +408,7 @@ class DataCiteDoiRoutesTest {
     assertRecorded(chosen, DoiRegistrationState.DRAFT);
 
     dataCiteReplies.put(DataCiteCall.UPDATE, new Reply(200, registered(chosen, "draft")));
-    Response again = resource.createDOI(SOURCE_ID, "draft", dataCiteInstance());
+    Response again = resource.createDoiRegistration(registration("draft"));
 
     assertEquals(201, again.getStatus());
     assertEquals(List.of(DataCiteCall.DRAFT_LOOKUP, DataCiteCall.CREATE, DataCiteCall.UPDATE), calls());
@@ -426,7 +426,7 @@ class DataCiteDoiRoutesTest {
         {"errors": [{"status": "422", "source": "titles", "title": "Title can't be blank"}]}
         """));
 
-    Response response = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("publish"));
 
     assertEquals(400, response.getStatus());
     CedarError error = assertInstanceOf(CedarError.class, response.getEntity());
@@ -449,7 +449,7 @@ class DataCiteDoiRoutesTest {
     String failed = "{\"errors\": [{\"status\": \"" + status + "\", \"title\": \"Refused\"}]}";
     dataCiteReplies.put(DataCiteCall.METADATA_READ, new Reply(status, failed));
 
-    Response response = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("publish"));
 
     assertDataCiteRefusal(response, 502, status, failureExplanation(status) + "\nRefused", failed);
     assertEquals(List.of(DataCiteCall.METADATA_READ), calls());
@@ -462,7 +462,7 @@ class DataCiteDoiRoutesTest {
     dataCiteReplies.put(DataCiteCall.DRAFT_LOOKUP, new Reply(200, "{\"data\": []}"));
     dataCiteReplies.put(DataCiteCall.CREATE, new Reply(503, "<html>Service Unavailable</html>"));
 
-    Response response = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("publish"));
 
     assertDataCiteRefusal(response, 502, 503, "DataCite failed with HTTP 503.", null);
   }
@@ -494,7 +494,7 @@ class DataCiteDoiRoutesTest {
   void sendsNothingToDataCiteWhenTheMetadataFailsValidation() throws Exception {
     validationReply = "{\"validates\":\"false\",\"errors\":[{\"message\":\"title is required\"}]}";
 
-    Response response = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("publish"));
 
     assertEquals(400, response.getStatus());
     assertEquals(List.of("read source", "read template", "validate"), sentToResource);
@@ -506,7 +506,7 @@ class DataCiteDoiRoutesTest {
   void sendsNothingToDataCiteWhenTheCallerCannotEditTheArtifact() throws Exception {
     when(permissionSession.userHasCapability(any(), eq(ResourceCapability.UPDATE_RESOURCE))).thenReturn(false);
 
-    Response response = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response response = resource.createDoiRegistration(registration("publish"));
 
     assertEquals(403, response.getStatus());
     CedarError error = assertInstanceOf(CedarError.class, response.getEntity());
@@ -528,7 +528,7 @@ class DataCiteDoiRoutesTest {
     sourceReply = annotated.toString();
 
     List<Response> responses =
-        List.of(resource.createDOIStart(SOURCE_ID), resource.createDOI(SOURCE_ID, "publish", dataCiteInstance()));
+        List.of(resource.createDOIStart(SOURCE_ID), resource.createDoiRegistration(registration("publish")));
 
     for (Response response : responses) {
       assertEquals(409, response.getStatus());
@@ -553,7 +553,7 @@ class DataCiteDoiRoutesTest {
     dataCiteReplies.put(DataCiteCall.CREATE, NO_ANSWER);
     dataCiteReplies.put(DataCiteCall.METADATA_READ, NO_ANSWER);
 
-    Response registration = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response registration = resource.createDoiRegistration(registration("publish"));
     Response read = resource.getDOIMetadata("https://doi.org/" + NEW_DOI);
 
     assertEquals(502, registration.getStatus());
@@ -575,11 +575,11 @@ class DataCiteDoiRoutesTest {
   void aRetryAfterATimeoutFindsThePublishedDoiAndRecordsIt() throws Exception {
     dataCiteReplies.put(DataCiteCall.DRAFT_LOOKUP, new Reply(200, "{\"data\": []}"));
     dataCiteReplies.put(DataCiteCall.CREATE, NO_ANSWER);
-    assertEquals(502, resource.createDOI(SOURCE_ID, "publish", dataCiteInstance()).getStatus());
+    assertEquals(502, resource.createDoiRegistration(registration("publish")).getStatus());
 
     String published = registered(NEW_DOI, "findable");
     dataCiteReplies.put(DataCiteCall.METADATA_READ, new Reply(200, published));
-    Response retry = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response retry = resource.createDoiRegistration(registration("publish"));
 
     assertEquals(201, retry.getStatus());
     assertEquals(NEW_DOI, entity(retry).get("doiId"));
@@ -595,11 +595,11 @@ class DataCiteDoiRoutesTest {
   void aRetryAfterATimeoutRegistersTheReservedDoiDataCiteNeverReceived() throws Exception {
     dataCiteReplies.put(DataCiteCall.DRAFT_LOOKUP, new Reply(200, "{\"data\": []}"));
     dataCiteReplies.put(DataCiteCall.CREATE, NO_ANSWER);
-    assertEquals(502, resource.createDOI(SOURCE_ID, "draft", dataCiteInstance()).getStatus());
+    assertEquals(502, resource.createDoiRegistration(registration("draft")).getStatus());
 
     dataCiteReplies.put(DataCiteCall.METADATA_READ, new Reply(404, "{\"errors\": []}"));
     dataCiteReplies.put(DataCiteCall.CREATE, new Reply(201, registered(NEW_DOI, "draft")));
-    Response retry = resource.createDOI(SOURCE_ID, "draft", dataCiteInstance());
+    Response retry = resource.createDoiRegistration(registration("draft"));
 
     assertEquals(201, retry.getStatus());
     assertEquals(List.of(DataCiteCall.DRAFT_LOOKUP, DataCiteCall.CREATE, DataCiteCall.METADATA_READ,
@@ -624,7 +624,7 @@ class DataCiteDoiRoutesTest {
     when(annotationWriter.patch(anyString(), any(), anyString()))
         .thenReturn(new BasicClassicHttpResponse(500), new BasicClassicHttpResponse(200));
 
-    Response failed = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response failed = resource.createDoiRegistration(registration("publish"));
 
     assertEquals(502, failed.getStatus());
     CedarError error = assertInstanceOf(CedarError.class, failed.getEntity());
@@ -634,7 +634,7 @@ class DataCiteDoiRoutesTest {
     assertRecorded(NEW_DOI, DoiRegistrationState.PUBLISHED);
 
     sentToResource.clear();
-    Response retry = resource.createDOI(SOURCE_ID, "publish", dataCiteInstance());
+    Response retry = resource.createDoiRegistration(registration("publish"));
 
     assertEquals(201, retry.getStatus());
     assertEquals(NEW_DOI, entity(retry).get("doiId"));
@@ -652,7 +652,7 @@ class DataCiteDoiRoutesTest {
   void aDraftRequestForAPublishedDoiRecordsNothing() throws Exception {
     registrations.put(new DoiRegistration(SOURCE_ID, NEW_DOI, DoiRegistrationState.PUBLISHED, "{}", List.of()));
 
-    List<Response> responses = List.of(resource.createDOI(SOURCE_ID, "draft", dataCiteInstance()),
+    List<Response> responses = List.of(resource.createDoiRegistration(registration("draft")),
         resource.createDOIStart(SOURCE_ID));
 
     for (Response response : responses) {
@@ -677,7 +677,7 @@ class DataCiteDoiRoutesTest {
     CedarProcessingException start = assertThrows(CedarProcessingException.class,
         () -> resource.createDOIStart(SOURCE_ID));
     CedarProcessingException register = assertThrows(CedarProcessingException.class,
-        () -> resource.createDOI(SOURCE_ID, "publish", dataCiteInstance()));
+        () -> resource.createDoiRegistration(registration("publish")));
 
     assertEquals("The resource server answered HTTP 403 when asked for the template " + TEMPLATE_ID + ".",
         CedarError.from(start.getErrorPack(), null).message);
@@ -1187,4 +1187,12 @@ class DataCiteDoiRoutesTest {
       return HttpClient.Version.HTTP_1_1;
     }
   }
+  private JsonNode registration(String state) {
+    ObjectNode request = JsonMapper.STRICT_MAPPER.createObjectNode();
+    request.put("sourceArtifactId", SOURCE_ID);
+    request.put("state", state);
+    request.set("metadata", dataCiteInstance());
+    return request;
+  }
+
 }

@@ -45,25 +45,27 @@ class OpenApiContractTest {
   @Test
   void theDoiReadsAreNamedForWhatTheyReturn() throws IOException {
     JsonNode paths = readSpec().path("paths");
-    assertTrue(paths.path("/datacite/create-doi").path("get").isMissingNode(), paths.path("/datacite/create-doi").toString());
+    assertTrue(paths.path("/datacite/dois").path("get").isMissingNode(), paths.path("/datacite/dois").toString());
     assertTrue(paths.path("/datacite/get-doi-metadata/{id}").isMissingNode(), paths.toString());
     assertTrue(paths.path("/datacite/doi-form").path("post").isMissingNode(), paths.path("/datacite/doi-form").toString());
   }
 
-  /** Minting keeps its path and its query parameters. */
+  /** A registration is created from one closed JSON representation. */
   @Test
-  void doiRegistrationKeepsItsPathAndParameters() throws IOException {
-    JsonNode operation = readSpec().at("/paths/~1datacite~1create-doi/post");
+  void doiRegistrationUsesACollectionAndBody() throws IOException {
+    JsonNode operation = readSpec().at("/paths/~1datacite~1dois/post");
     assertFalse(operation.isMissingNode());
     Set<String> parameters = new TreeSet<>();
     operation.path("parameters").forEach(parameter -> parameters.add(parameter.path("in").asText() + ":"
         + parameter.path("name").asText()));
-    assertEquals(Set.of("query:source_artifact_id", "query:state"), parameters);
+    assertEquals(Set.of(), parameters);
+    assertEquals("#/components/schemas/DoiCreateRequest", operation.at("/requestBody/content/application~1json/schema/$ref").asText());
+    assertTrue(readSpec().path("paths").path("/datacite/create-doi").isMissingNode());
   }
 
   @Test
   void doiRegistrationDocumentsEveryAnswer() throws IOException {
-    JsonNode operation = readSpec().at("/paths/~1datacite~1create-doi/post");
+    JsonNode operation = readSpec().at("/paths/~1datacite~1dois/post");
     assertAnswers(operation, "201", "#/components/schemas/DoiRegistration",
         "400", "401", "403", "404", "406", "409", "415", "429", "500", "502", "503");
     assertWriteRefusalIsA403(operation);

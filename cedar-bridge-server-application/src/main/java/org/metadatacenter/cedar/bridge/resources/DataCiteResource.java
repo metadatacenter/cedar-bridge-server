@@ -34,7 +34,6 @@ import java.util.function.Supplier;
 
 import static org.metadatacenter.constant.CedarPathParameters.PP_ID;
 import static org.metadatacenter.constant.CedarQueryParameters.QP_SOURCE_ARTIFACT_ID;
-import static org.metadatacenter.constant.CedarQueryParameters.QP_STATE;
 import static org.metadatacenter.rest.assertion.GenericAssertions.LoggedIn;
 
 /**
@@ -170,7 +169,7 @@ public class DataCiteResource extends CedarMicroserviceResource {
   @Consumes(MediaType.APPLICATION_JSON)
   @Produces(MediaType.APPLICATION_JSON)
   @Timed
-  @Path("/create-doi")
+  @Path("/dois")
   @Operation(summary = "Mint a DOI for an artifact",
       description = "Register a DOI with DataCite from the metadata instance in the body, and record "
           + "it on the artifact. `state` chooses between a draft, which can still be changed, and a "
@@ -180,11 +179,11 @@ public class DataCiteResource extends CedarMicroserviceResource {
           + "repeated after a timeout or a failed recording continues with the same DOI rather than "
           + "registering another. DataCite integration can be switched off by configuration, and every "
           + "route here answers 400 when it is.")
-  @RequestBody(description = "The DataCite metadata to register, as an instance of the DataCite "
-      + "metadata template. It is validated against that template before anything is sent to DataCite.",
+  @RequestBody(description = "The sourceArtifactId, desired state (draft or publish), and metadata instance. "
+      + "The metadata is validated against the DataCite template before anything is registered.",
       required = true,
       content = @Content(mediaType = MediaType.APPLICATION_JSON,
-          schema = @Schema(implementation = InstanceArtifactDocument.class)))
+          schema = @Schema(implementation = DoiCreateRequest.class)))
   @ApiResponses({
       @ApiResponse(responseCode = "201", description = "The DOI, as registered",
           content = @Content(schema = @Schema(ref = "#/components/schemas/DoiRegistration")),
@@ -227,16 +226,25 @@ public class DataCiteResource extends CedarMicroserviceResource {
       @ApiResponse(responseCode = "503", description = UNAVAILABLE,
           content = @Content(schema = @Schema(implementation = CedarError.class)))
   })
-  public Response createDOI(
-      @Parameter(description = "Identifier of the artifact the DOI is for.", required = true)
-      @QueryParam(QP_SOURCE_ARTIFACT_ID) String sourceArtifactId,
-      @Parameter(description = "`draft` for a DOI that can still be changed, `publish` for a "
-          + "findable and permanent one.", required = true)
-      @QueryParam(QP_STATE) String state,
-      // Hidden from the scanner, not from the spec: the body is described by the @RequestBody above.
-      // Left unannotated, the scanner resolves JsonNode into a component of its own, which the
-      // explicit request body then never references, and the spec carries an empty JsonNode schema.
-      @Parameter(hidden = true) JsonNode dataCiteInstance) throws CedarException {
+  public Response createDoiRegistration(@Parameter(hidden = true) JsonNode request) throws CedarException {
+    CedarRequestContext c = buildRequestContext();
+    c.must(c.user()).be(LoggedIn);
+    if (request == null || !request.isObject()
+        || !request.path("sourceArtifactId").isTextual() || request.path("sourceArtifactId").asText().isBlank()
+        || !request.path("state").isTextual() || !request.path("metadata").isObject()) {
+      throw new BadRequestException("Provide sourceArtifactId and state as strings, and metadata as an object");
+    }
+    var names = request.fieldNames();
+    while (names.hasNext()) {
+      if (!java.util.Set.of("sourceArtifactId", "state", "metadata").contains(names.next())) {
+        throw new BadRequestException("Only sourceArtifactId, state and metadata are writable");
+      }
+    }
+    return createDOI(request.get("sourceArtifactId").asText(), request.get("state").asText(), request.get("metadata"));
+  }
+
+  /** The registration workflow, also exercised independently of HTTP by the recovery tests. */
+  public Response createDOI(String sourceArtifactId, String state, JsonNode dataCiteInstance) throws CedarException {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);
 
@@ -250,6 +258,16 @@ public class DataCiteResource extends CedarMicroserviceResource {
     }
     c.must(c.user()).have(CedarPermission.TEMPLATE_READ);
     return minting.register(c, sourceArtifactId, state, dataCiteInstance);
+  }
+
+  @Schema(name = "DoiCreateRequest", additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
+  public static class DoiCreateRequest {
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Identifier of the source artifact")
+    public String sourceArtifactId;
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"draft", "publish"})
+    public String state;
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = InstanceArtifactDocument.class)
+    public JsonNode metadata;
   }
 
   private static final String UNAUTHORIZED = "The request carries no valid credentials";
