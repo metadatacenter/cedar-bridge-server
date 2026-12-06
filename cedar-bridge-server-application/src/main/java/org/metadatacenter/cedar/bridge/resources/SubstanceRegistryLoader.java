@@ -23,6 +23,7 @@ public class SubstanceRegistryLoader implements Managed {
   // prevent overlapping loads
   private final AtomicBoolean loading = new AtomicBoolean(false);
   private final AtomicInteger attempts = new AtomicInteger(0);
+  private volatile ScheduledFuture<?> pendingLoad;
 
   // backoff bounds
   private static final long INITIAL_BACKOFF_MS = 1_000L;      // 1s
@@ -41,6 +42,10 @@ public class SubstanceRegistryLoader implements Managed {
   @Override
   public void stop() {
     try {
+      ScheduledFuture<?> task = pendingLoad;
+      if (task != null) {
+        task.cancel(false);
+      }
       exec.shutdownNow();
     } finally {
       substanceRegistry.clearSubstances();
@@ -48,7 +53,7 @@ public class SubstanceRegistryLoader implements Managed {
   }
 
   private void schedule(long delayMs) {
-    exec.schedule(this::loadOnce, delayMs, TimeUnit.MILLISECONDS);
+    pendingLoad = exec.schedule(this::loadOnce, delayMs, TimeUnit.MILLISECONDS);
   }
 
   private void loadOnce() {
