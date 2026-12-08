@@ -92,11 +92,17 @@ final class FakeResourceServer implements AutoCloseable {
         answer(exchange, 200, template.toString());
       } else if (path.startsWith("/template-instances/") && sources.containsKey(path.substring(20))) {
         requests.add("read source");
+        exchange.getResponseHeaders().set("ETag", "\"1\"");
         answer(exchange, 200, sources.get(path.substring(20)).toString());
       } else if (path.startsWith("/artifact-validations/")) {
         requests.add("validate");
         answer(exchange, 200, "{\"validates\":\"true\"}");
       } else if (path.endsWith("/annotations") && exchange.getRequestMethod().equals("PATCH")) {
+        String ifMatch = exchange.getRequestHeaders().getFirst("If-Match");
+        if (ifMatch == null || ifMatch.isBlank()) {
+          answer(exchange, 428, "{\"message\":\"If-Match is required\"}");
+          return;
+        }
         requests.add("record DOI");
         var annotation = (com.fasterxml.jackson.databind.node.ObjectNode) JsonMapper.STRICT_MAPPER.readTree(body);
         annotation.put("@id", path.substring(1, path.length() - "/annotations".length()));

@@ -78,7 +78,7 @@ class DoiPublicationStepsTest {
   void returnsReconciliationDetailsWhenAnnotationIsRejected() {
     BasicClassicHttpResponse rejected = new BasicClassicHttpResponse(500);
     rejected.setEntity(new StringEntity("write failed", ContentType.TEXT_PLAIN));
-    DoiMinting minting = minting((url, requestContext, content) -> rejected);
+    DoiMinting minting = minting((url, requestContext, content, ifMatch) -> rejected);
 
     Response response = minting.recordOnArtifact(context, SOURCE_ID, DOI);
 
@@ -89,7 +89,7 @@ class DoiPublicationStepsTest {
 
   @Test
   void returnsReconciliationDetailsWhenAnnotationTransportFails() {
-    DoiMinting minting = minting((url, requestContext, content) -> {
+    DoiMinting minting = minting((url, requestContext, content, ifMatch) -> {
       throw new CedarProcessingException("resource server unavailable");
     });
 
@@ -104,7 +104,7 @@ class DoiPublicationStepsTest {
   void recordsTheMintedDoiBeforeReportingSuccess() {
     AtomicReference<String> postedUrl = new AtomicReference<>();
     AtomicReference<String> postedContent = new AtomicReference<>();
-    DoiMinting minting = minting((url, requestContext, content) -> {
+    DoiMinting minting = minting((url, requestContext, content, ifMatch) -> {
       postedUrl.set(url);
       postedContent.set(content);
       return new BasicClassicHttpResponse(200);

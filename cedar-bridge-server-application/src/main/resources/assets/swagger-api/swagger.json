@@ -448,7 +448,10 @@
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
           }
         }, {
           "description" : "How many matching entries to skip. Defaults to 0. `nih-grant` refuses an offset beyond 14999, the furthest NIH RePORTER pages.",
@@ -456,7 +459,9 @@
           "name" : "offset",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
           }
         } ],
         "responses" : {
@@ -587,6 +592,16 @@
               }
             },
             "description" : "No authority is served under this path segment (no error key, and the message names the segments that are served)"
+          },
+          "415" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The request Content-Type is not application/json"
           }
         },
         "summary" : "Verify a stored authority identifier",

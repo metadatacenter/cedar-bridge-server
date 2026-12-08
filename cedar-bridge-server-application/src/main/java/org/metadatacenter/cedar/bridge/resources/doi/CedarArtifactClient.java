@@ -32,10 +32,21 @@ final class CedarArtifactClient {
     this.resource = resource;
   }
 
+  record LoadedArtifact(JsonNode document, String etag) {}
+
   JsonNode read(CedarResourceType type, CedarArtifactId id, CedarRequestContext context)
       throws CedarProcessingException {
-    return jsonResponse(ProxyUtil.proxyGet(resource.getArtifactTypeWithId(type, id), context,
-        Map.of(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON)), "the " + type.getValue() + " " + id.getId());
+    return readWithEtag(type, id, context).document();
+  }
+
+  LoadedArtifact readWithEtag(CedarResourceType type, CedarArtifactId id, CedarRequestContext context)
+      throws CedarProcessingException {
+    ClassicHttpResponse response = ProxyUtil.proxyGet(resource.getArtifactTypeWithId(type, id), context,
+        Map.of(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON));
+    var etagHeader = response.getFirstHeader(HttpHeaders.ETAG);
+    String etag = etagHeader == null ? null : etagHeader.getValue();
+    JsonNode document = jsonResponse(response, "the " + type.getValue() + " " + id.getId());
+    return new LoadedArtifact(document, etag);
   }
 
   Pair<Boolean, JsonNode> validate(String templateId, JsonNode instance, CedarRequestContext context)
