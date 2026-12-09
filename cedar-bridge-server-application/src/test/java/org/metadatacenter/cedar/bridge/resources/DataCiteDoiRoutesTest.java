@@ -202,7 +202,7 @@ class DataCiteDoiRoutesTest {
     when(dataCiteClient.send(any())).thenAnswer(call -> answerAsDataCite(call.getArgument(0)));
 
     annotationWriter = mock(DoiAnnotationWriter.class);
-    when(annotationWriter.patch(anyString(), any(), anyString())).thenReturn(new BasicClassicHttpResponse(200));
+    when(annotationWriter.patch(anyString(), any(), anyString(), anyString())).thenReturn(new BasicClassicHttpResponse(200));
     registrations = new InMemoryDoiRegistrationStore();
 
     resource = newResource();
@@ -288,7 +288,7 @@ class DataCiteDoiRoutesTest {
 
     ArgumentCaptor<String> url = ArgumentCaptor.forClass(String.class);
     ArgumentCaptor<String> command = ArgumentCaptor.forClass(String.class);
-    verify(annotationWriter).patch(url.capture(), eq(context), command.capture());
+    verify(annotationWriter).patch(url.capture(), eq(context), command.capture(), anyString());
     assertEquals("http://127.0.0.1:" + resourceServer.getAddress().getPort() + "/template-instances/" + SOURCE_UUID + "/annotations",
         url.getValue());
     JsonNode recorded = JsonMapper.STRICT_MAPPER.readTree(command.getValue());
@@ -621,7 +621,7 @@ class DataCiteDoiRoutesTest {
     dataCiteReplies.put(DataCiteCall.DRAFT_LOOKUP, new Reply(200, "{\"data\": []}"));
     String published = registered(NEW_DOI, "findable");
     dataCiteReplies.put(DataCiteCall.CREATE, new Reply(201, published));
-    when(annotationWriter.patch(anyString(), any(), anyString()))
+    when(annotationWriter.patch(anyString(), any(), anyString(), anyString()))
         .thenReturn(new BasicClassicHttpResponse(500), new BasicClassicHttpResponse(200));
 
     Response failed = resource.createDoiRegistration(registration("publish"));
@@ -1075,7 +1075,7 @@ class DataCiteDoiRoutesTest {
   /** Asserts the DOI the last write-back recorded on the artifact. */
   private void assertAnnotated(String doiName) throws Exception {
     ArgumentCaptor<String> command = ArgumentCaptor.forClass(String.class);
-    verify(annotationWriter).patch(anyString(), eq(context), command.capture());
+    verify(annotationWriter).patch(anyString(), eq(context), command.capture(), anyString());
     assertEquals(doiName, JsonMapper.STRICT_MAPPER.readTree(command.getValue()).path("doi").asText());
   }
 

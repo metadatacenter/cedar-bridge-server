@@ -11,5 +11,6 @@ import org.metadatacenter.rest.context.CedarRequestContext;
 @FunctionalInterface
 public interface DoiAnnotationWriter {
 
-  ClassicHttpResponse patch(String url, CedarRequestContext context, String content) throws CedarProcessingException;
+  ClassicHttpResponse patch(String url, CedarRequestContext context, String content, String ifMatch)
+      throws CedarProcessingException;
 }

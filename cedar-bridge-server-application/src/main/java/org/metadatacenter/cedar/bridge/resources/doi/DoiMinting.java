@@ -505,7 +505,7 @@ public final class DoiMinting {
    * so repeating the request makes this write again and registers nothing at DataCite.
    */
   private Response attach(CedarRequestContext context, Source source, DoiRegistration registration) {
-    Response failure = recordOnArtifact(context, source.id(), doiName(registration.doi()));
+    Response failure = recordOnArtifact(context, source.id(), source.etag(), doiName(registration.doi()));
     if (failure != null) {
       return failure;
     }
@@ -515,13 +515,19 @@ public final class DoiMinting {
 
   /** Asks the resource server to record the DOI on the artifact, and answers its failure, or null on success. */
   Response recordOnArtifact(CedarRequestContext context, String sourceArtifactId, String doiName) {
+    return recordOnArtifact(context, sourceArtifactId, "*", doiName);
+  }
+
+  /** Asks the resource server to record the DOI on the artifact with its ETag, and answers its failure, or null on success. */
+  Response recordOnArtifact(CedarRequestContext context, String sourceArtifactId, String etag, String doiName) {
     String annotationUrl = cedarConfig.getMicroserviceUrlUtil().getResource().getArtifactAnnotations(sourceArtifactId);
     ObjectNode commandContent = JsonMapper.STRICT_MAPPER.createObjectNode();
     commandContent.put(DataciteConstants.DOI, doiName);
+    String ifMatch = (etag != null && !etag.isBlank()) ? etag : "*";
 
     ClassicHttpResponse annotationResponse = null;
     try {
-      annotationResponse = annotations.patch(annotationUrl, context, commandContent.toString());
+      annotationResponse = annotations.patch(annotationUrl, context, commandContent.toString(), ifMatch);
       int statusCode = annotationResponse.getCode();
       if (Response.Status.Family.familyOf(statusCode) == Response.Status.Family.SUCCESSFUL) {
         return null;
@@ -541,13 +547,14 @@ public final class DoiMinting {
   // The source artifact
 
   /** The artifact a DOI is for, as the resource server returned it. */
-  private record Source(String id, CedarResourceType type, CedarArtifactId typedId, JsonNode document) {}
+  private record Source(String id, CedarResourceType type, CedarArtifactId typedId, JsonNode document, String etag) {}
 
   private Source source(CedarRequestContext c, String sourceArtifactId) throws CedarException {
     String id = cedarConfig.getLinkedDataUtil().resolveResourceId(sourceArtifactId);
     CedarFQResourceId resourceId = CedarFQResourceId.build(id);
     CedarArtifactId typedId = CedarArtifactId.build(id, resourceId.getType());
-    return new Source(id, resourceId.getType(), typedId, artifacts.read(resourceId.getType(), typedId, c));
+    var loaded = artifacts.readWithEtag(resourceId.getType(), typedId, c);
+    return new Source(id, resourceId.getType(), typedId, loaded.document(), loaded.etag());
   }
 
   /** The URL a DOI for the artifact resolves to, which CEDAR always registers. */

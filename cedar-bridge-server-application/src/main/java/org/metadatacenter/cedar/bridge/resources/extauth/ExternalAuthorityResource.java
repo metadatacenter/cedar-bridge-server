@@ -193,10 +193,12 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
       @PathParam(PP_AUTHORITY) String segment,
       @Parameter(description = "The name to search for.")
       @QueryParam(QP_Q) String query,
-      @Parameter(description = "How many entries to return, from 1 to 500. Defaults to 100.")
+      @Parameter(description = "How many entries to return, from 1 to 500. Defaults to 100.",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
       @QueryParam(QP_LIMIT) Optional<Integer> limit,
       @Parameter(description = "How many matching entries to skip. Defaults to 0. `nih-grant` refuses an offset "
-          + "beyond 14999, the furthest NIH RePORTER pages.")
+          + "beyond 14999, the furthest NIH RePORTER pages.",
+          schema = @Schema(minimum = "0", defaultValue = "0"))
       @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
 
     ExternalAuthority authority = authoritiesBySegment.get(segment);
@@ -319,6 +321,7 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
   @ApiResponse(responseCode = "200", description = "Semantic verification facts", content = @Content(schema = @Schema(implementation = AuthorityVerification.class)))
   @ApiResponse(responseCode = "400", description = "Malformed identifier or request shape", content = @Content(schema = @Schema(implementation = CedarError.class)))
   @ApiResponse(responseCode = "404", description = UNKNOWN_AUTHORITY, content = @Content(schema = @Schema(implementation = CedarError.class)))
+  @ApiResponse(responseCode = "415", description = "The request Content-Type is not application/json", content = @Content(schema = @Schema(implementation = CedarError.class)))
   public Response verify(@PathParam(PP_AUTHORITY) String segment, @Parameter(hidden = true) JsonNode request) {
     ExternalAuthority authority = authoritiesBySegment.get(segment);
     if (authority == null) return unknownAuthority(segment);
