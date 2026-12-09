@@ -1,5 +1,8 @@
 package org.metadatacenter.cedar.bridge.resources.doi;
 
+import org.metadatacenter.error.CedarErrorKey;
+import org.metadatacenter.error.CedarErrorPack;
+import org.metadatacenter.exception.CedarBadRequestException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -558,14 +561,22 @@ public final class DoiMinting {
     String id = cedarConfig.getLinkedDataUtil().resolveResourceId(sourceArtifactId);
     CedarFQResourceId resourceId = CedarFQResourceId.build(id);
     if (resourceId == null) {
-      throw new IllegalArgumentException("The identifier " + id + " is not a CEDAR resource identifier");
+      throw notAnArtifact(sourceArtifactId);
     }
     CedarArtifactId typedId = CedarArtifactId.build(id, resourceId.getType());
     if (typedId == null) {
-      throw new IllegalArgumentException("The identifier " + id + " does not identify an artifact");
+      throw notAnArtifact(sourceArtifactId);
     }
     var loaded = artifacts.readWithEtag(resourceId.getType(), typedId, c);
     return new Source(id, resourceId.getType(), typedId, loaded.document(), loaded.etag());
+  }
+
+  /** The refusal of a DOI source that identifies no artifact, such as a folder or a user. */
+  private static CedarBadRequestException notAnArtifact(String sourceArtifactId) {
+    return new CedarBadRequestException(new CedarErrorPack()
+        .errorKey(CedarErrorKey.INVALID_INPUT)
+        .message("A DOI can be minted only for a CEDAR artifact")
+        .parameter("sourceArtifactId", sourceArtifactId));
   }
 
   /** The URL a DOI for the artifact resolves to, which CEDAR always registers. */

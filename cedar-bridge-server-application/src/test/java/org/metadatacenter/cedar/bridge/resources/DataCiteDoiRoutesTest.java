@@ -33,6 +33,7 @@ import org.metadatacenter.server.ResourcePermissionServiceSession;
 import org.metadatacenter.server.security.model.permission.resource.ResourceCapability;
 import org.metadatacenter.server.url.ResourceMicroserviceUrlProvider;
 import org.metadatacenter.util.http.CedarError;
+import org.metadatacenter.exception.CedarBadRequestException;
 import org.metadatacenter.util.json.JsonMapper;
 import org.mockito.ArgumentCaptor;
 
@@ -666,6 +667,25 @@ class DataCiteDoiRoutesTest {
     assertTrue(sentToDataCite.isEmpty(), sentToDataCite.toString());
     verifyNoInteractions(annotationWriter);
     assertRecorded(NEW_DOI, DoiRegistrationState.PUBLISHED);
+  }
+
+  /** A source that identifies a folder rather than an artifact is refused as a bad request by both entry points. */
+  @Test
+  void bothEntryPointsRefuseASourceThatIsNotAnArtifact() throws Exception {
+    String folder = "https://repo.metadatacenter.org/folders/7b1f7c58-3f8e-4bd4-9d43-0cbb54e3f3a1";
+
+    CedarBadRequestException start = assertThrows(CedarBadRequestException.class,
+        () -> resource.createDOIStart(folder));
+    CedarBadRequestException register = assertThrows(CedarBadRequestException.class,
+        () -> resource.createDOI(folder, "publish", JsonMapper.STRICT_MAPPER.createObjectNode()));
+
+    for (CedarBadRequestException refusal : List.of(start, register)) {
+      CedarError error = CedarError.from(refusal.getErrorPack(), null);
+      assertEquals(400, error.statusCode);
+      assertEquals(CedarErrorKey.INVALID_INPUT.getValue(), error.errorKey);
+      assertEquals("A DOI can be minted only for a CEDAR artifact", error.message);
+    }
+    verifyNoInteractions(dataCiteClient, annotationWriter);
   }
 
   /** A resource server that refuses a read stops both entry points before eligibility, the record or DataCite. */
