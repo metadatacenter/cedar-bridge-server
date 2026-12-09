@@ -69,7 +69,7 @@ public final class DataCiteMetadataParser {
    */
   public static ObjectNode getDefaultInstance(String sourceArtifactId, String userID, TemplateSchemaArtifact template,
                                               CedarConfig cedarConfig) {
-    String resourceType = CedarFQResourceId.build(sourceArtifactId).getType().getValue();
+    String resourceType = GenerateOpenViewUrl.resourceIdOf(sourceArtifactId).getType().getValue();
     DataCiteType types = new DataCiteType();
     types.setResourceType(resourceType.substring(0, 1).toUpperCase(Locale.ROOT) + resourceType.substring(1));
     Attributes known = new Attributes();

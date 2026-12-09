@@ -107,7 +107,12 @@ final class CedarArtifactClient {
   private static CedarProcessingException failure(int status, String message, @Nullable Exception cause) {
     CedarProcessingException failure = new CedarProcessingException(message, cause);
     failure.errorKey(CedarErrorKey.UPSTREAM_SERVER_ERROR);
-    failure.getErrorPack().status(CedarResponseStatus.fromStatusCode(status));
+    // Every caller passes one of the statuses CedarResponseStatus declares.
+    CedarResponseStatus responseStatus = CedarResponseStatus.fromStatusCode(status);
+    if (responseStatus == null) {
+      throw new IllegalArgumentException("HTTP " + status + " has no CedarResponseStatus");
+    }
+    failure.getErrorPack().status(responseStatus);
     return failure;
   }
 }

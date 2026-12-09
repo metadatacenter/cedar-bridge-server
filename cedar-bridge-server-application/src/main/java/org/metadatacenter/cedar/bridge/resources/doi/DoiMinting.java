@@ -201,7 +201,7 @@ public final class DoiMinting {
    * or a pre-filled instance. Nothing is written, to DataCite, to the artifact or to the record.
    */
   public Response start(CedarRequestContext c, String sourceArtifactId) throws CedarException {
-    String userId = c.getCedarUser().getId();
+    String userId = c.requireCedarUser().getId();
     JsonNode templateDocument = artifacts.read(CedarResourceType.TEMPLATE,
         CedarTemplateId.build(settings.templateId()), c);
     TemplateSchemaArtifact template;
@@ -352,11 +352,11 @@ public final class DoiMinting {
       DoiRegistration registration = recorded.orElse(null);
       boolean absent = false;
       if (registration == null) {
-        registration = adoptUnrecordedDraft(source, c.getCedarUser().getId());
+        registration = adoptUnrecordedDraft(source, c.requireCedarUser().getId());
       }
       if (registration == null) {
         String doi = settings.prefix() + "/" + suffixes.get();
-        registration = registrations.claim(source.id(), doi, RESERVED, c.getCedarUser().getId());
+        registration = registrations.claim(source.id(), doi, RESERVED, c.requireCedarUser().getId());
         // Nothing has asked DataCite for a DOI this request has just reserved, so DataCite cannot hold
         // it, unless it is another artifact's, which DataCite's refusal to register it shows.
         absent = registration.doi().equals(doi) && registration.state() == RESERVED;
@@ -557,7 +557,13 @@ public final class DoiMinting {
   private Source source(CedarRequestContext c, String sourceArtifactId) throws CedarException {
     String id = cedarConfig.getLinkedDataUtil().resolveResourceId(sourceArtifactId);
     CedarFQResourceId resourceId = CedarFQResourceId.build(id);
+    if (resourceId == null) {
+      throw new IllegalArgumentException("The identifier " + id + " is not a CEDAR resource identifier");
+    }
     CedarArtifactId typedId = CedarArtifactId.build(id, resourceId.getType());
+    if (typedId == null) {
+      throw new IllegalArgumentException("The identifier " + id + " does not identify an artifact");
+    }
     var loaded = artifacts.readWithEtag(resourceId.getType(), typedId, c);
     return new Source(id, resourceId.getType(), typedId, loaded.document(), loaded.etag());
   }

@@ -187,6 +187,7 @@ class DataCiteDoiRoutesTest {
     when(context.getAuthorizationHeader()).thenReturn("Bearer incoming-token");
     when(context.getGlobalRequestIdHeader()).thenReturn("doi-request-identity");
     when(context.getCedarUser().getId()).thenReturn(USER_ID);
+    when(context.requireCedarUser()).thenCallRealMethod();
 
     dataServices = mock(CedarDataServices.class);
     permissionSession = mock(ResourcePermissionServiceSession.class);

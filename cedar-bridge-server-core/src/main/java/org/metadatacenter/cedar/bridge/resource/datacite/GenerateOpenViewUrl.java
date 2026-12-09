@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
 
 public class GenerateOpenViewUrl {
   public static @Nullable String getOpenViewUrl(String sourceArtifactId, CedarConfig cedarConfig) {
-    CedarResourceType cedarResourceType = CedarFQResourceId.build(sourceArtifactId).getType();
+    CedarResourceType cedarResourceType = resourceIdOf(sourceArtifactId).getType();
     String encodedSourceArtifactId = URLEncoder.encode(org.metadatacenter.id.CedarResourceAddress.pathId(sourceArtifactId), StandardCharsets.UTF_8);
     String uriBase = cedarConfig.getServers().getOpenview().getUriBase();
     if (cedarResourceType != null && cedarResourceType.supportsDOI()) {
@@ -18,5 +18,14 @@ public class GenerateOpenViewUrl {
     } else {
       return null;
     }
+  }
+
+  /** The parts of an artifact identifier that the bridge has already read the artifact by. */
+  static CedarFQResourceId resourceIdOf(String sourceArtifactId) {
+    CedarFQResourceId resourceId = CedarFQResourceId.build(sourceArtifactId);
+    if (resourceId == null) {
+      throw new IllegalArgumentException("The identifier " + sourceArtifactId + " is not a CEDAR resource identifier");
+    }
+    return resourceId;
   }
 }
