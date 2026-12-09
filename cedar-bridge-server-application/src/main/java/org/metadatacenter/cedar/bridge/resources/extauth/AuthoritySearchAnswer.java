@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.bridge.resources.extauth;
 
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.constant.HttpConstants;
 
 import java.util.LinkedHashMap;
@@ -24,8 +25,8 @@ import java.util.Map;
  * @param totalCount  how many terms match, or null when the authority cannot know
  * @param countCapped whether {@code totalCount} is a lower bound rather than the whole
  */
-public record AuthoritySearchAnswer(int statusCode, Map<String, ?> results, Object errors, Long totalCount,
-                                    boolean countCapped) {
+public record AuthoritySearchAnswer(int statusCode, Map<String, ?> results, @Nullable Object errors,
+                                    @Nullable Long totalCount, boolean countCapped) {
 
   private static final Map<String, Object> NOTHING = new LinkedHashMap<>();
 
@@ -54,7 +55,7 @@ public record AuthoritySearchAnswer(int statusCode, Map<String, ?> results, Obje
   }
 
   /** The registry refused, in its own words. */
-  public static AuthoritySearchAnswer failed(int statusCode, Object errors) {
+  public static AuthoritySearchAnswer failed(int statusCode, @Nullable Object errors) {
     return new AuthoritySearchAnswer(statusCode, NOTHING, errors, 0L, false);
   }
 

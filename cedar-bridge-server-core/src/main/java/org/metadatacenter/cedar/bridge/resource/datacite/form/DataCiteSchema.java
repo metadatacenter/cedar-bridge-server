@@ -6,6 +6,7 @@ public class DataCiteSchema {
   @JsonProperty("data")
   private Data data;
 
+  @SuppressWarnings("NullAway.Init")
   public DataCiteSchema() {
   }
 

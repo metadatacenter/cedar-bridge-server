@@ -6,6 +6,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ParseException;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.error.CedarErrorKey;
 import org.metadatacenter.exception.CedarProcessingException;
 import org.metadatacenter.http.CedarResponseStatus;
@@ -32,7 +33,7 @@ final class CedarArtifactClient {
     this.resource = resource;
   }
 
-  record LoadedArtifact(JsonNode document, String etag) {}
+  record LoadedArtifact(JsonNode document, @Nullable String etag) {}
 
   JsonNode read(CedarResourceType type, CedarArtifactId id, CedarRequestContext context)
       throws CedarProcessingException {
@@ -103,7 +104,7 @@ final class CedarArtifactClient {
     return failure(status, message, null);
   }
 
-  private static CedarProcessingException failure(int status, String message, Exception cause) {
+  private static CedarProcessingException failure(int status, String message, @Nullable Exception cause) {
     CedarProcessingException failure = new CedarProcessingException(message, cause);
     failure.errorKey(CedarErrorKey.UPSTREAM_SERVER_ERROR);
     failure.getErrorPack().status(CedarResponseStatus.fromStatusCode(status));

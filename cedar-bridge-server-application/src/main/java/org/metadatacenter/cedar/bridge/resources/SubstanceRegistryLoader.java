@@ -1,6 +1,7 @@
 package org.metadatacenter.cedar.bridge.resources;
 
 import io.dropwizard.lifecycle.Managed;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,7 +24,7 @@ public class SubstanceRegistryLoader implements Managed {
   // prevent overlapping loads
   private final AtomicBoolean loading = new AtomicBoolean(false);
   private final AtomicInteger attempts = new AtomicInteger(0);
-  private volatile ScheduledFuture<?> pendingLoad;
+  private volatile @Nullable ScheduledFuture<?> pendingLoad;
 
   // backoff bounds
   private static final long INITIAL_BACKOFF_MS = 1_000L;      // 1s

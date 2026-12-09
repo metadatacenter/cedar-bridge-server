@@ -1,6 +1,7 @@
 package org.metadatacenter.cedar.bridge.resources.doi;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.cedar.bridge.resource.datacite.DataciteConstants;
 import org.metadatacenter.cedar.bridge.resources.UpstreamRefusal;
 import org.metadatacenter.error.CedarErrorKey;
@@ -91,7 +92,7 @@ final class DoiResponses {
   }
 
   /** The DOI, as DataCite registered it. */
-  static Response created(String doi, String dataCiteResponse) {
+  static Response created(String doi, @Nullable String dataCiteResponse) {
     String doiName = DataciteConstants.DOI_PREFIX + doi;
     Map<String, Object> entity = new HashMap<>();
     entity.put(DataciteConstants.DOI_ID, doi);
@@ -160,8 +161,8 @@ final class DoiResponses {
    * recorded the DOI as published for the artifact, so repeating the publish request records this DOI
    * and registers nothing at DataCite.
    */
-  static Response reconciliationRequired(String sourceArtifactId, String doiName, Integer annotationStatus,
-                                         Exception exception) {
+  static Response reconciliationRequired(String sourceArtifactId, String doiName, @Nullable Integer annotationStatus,
+                                         @Nullable Exception exception) {
     CedarResponse.CedarResponseBuilder response = CedarResponse.badGateway()
         .message("The DOI was published at DataCite but could not be recorded on the artifact. Repeating the "
             + "publish request records the same DOI.")
@@ -178,7 +179,7 @@ final class DoiResponses {
   }
 
   /** The errors DataCite lists in a refusal, or null when its answer holds no such list. */
-  static JsonNode dataCiteErrors(String body) {
+  static @Nullable JsonNode dataCiteErrors(@Nullable String body) {
     if (body == null || body.isBlank()) {
       return null;
     }

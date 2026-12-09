@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.ws.rs.core.MediaType;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.constant.HttpConstants;
 import org.metadatacenter.exception.CedarProcessingException;
@@ -196,7 +197,7 @@ public class RridAuthority implements ExternalAuthority {
    * Prefer SciCrunch's RRID, retaining the qualified identifiers older records supplied.
    * A bare local number without a CURIE cannot safely be turned into an RRID.
    */
-  private static String canonicalRrid(JsonNode source) {
+  private static @Nullable String canonicalRrid(JsonNode source) {
     for (JsonNode node : new JsonNode[] {source.path("rrid").path("curie"),
         source.path("item").path("curie"), source.path("item").path("identifier")}) {
       if (!node.isTextual()) continue;

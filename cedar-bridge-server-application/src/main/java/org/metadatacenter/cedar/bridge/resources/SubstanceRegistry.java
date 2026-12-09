@@ -1,6 +1,7 @@
 package org.metadatacenter.cedar.bridge.resources;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.util.json.JsonMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.codec.CharEncoding;
@@ -63,7 +64,7 @@ public class SubstanceRegistry {
   // read by the health check (to describe the condition) and by the CompTox
   // resource (to tell a caller when it is worth trying again).
   private volatile int failedAttempts = 0;
-  private volatile String lastError = null;
+  private volatile @Nullable String lastError = null;
   private volatile long backoffMs = 0L;
   private volatile long nextAttemptAtMs = 0L;
 
@@ -77,7 +78,7 @@ public class SubstanceRegistry {
    * @param backoffMs       the wait the loader applied after the last failure
    * @param nextAttemptAtMs epoch millis of the next scheduled retry, or 0 if none is scheduled
    */
-  public record LoadStatus(boolean loaded, int substanceCount, int failedAttempts, String lastError,
+  public record LoadStatus(boolean loaded, int substanceCount, int failedAttempts, @Nullable String lastError,
                            long backoffMs, long nextAttemptAtMs) {
 
     /** Whether the loader is still waiting, as opposed to having an attempt due or in flight. */
@@ -125,7 +126,7 @@ public class SubstanceRegistry {
   }
 
   /** Called by the loader after a failed attempt, with the backoff it is about to apply. */
-  public void recordLoadFailure(int failedAttempts, String lastError, long backoffMs, long nextAttemptAtMs) {
+  public void recordLoadFailure(int failedAttempts, @Nullable String lastError, long backoffMs, long nextAttemptAtMs) {
     this.failedAttempts = failedAttempts;
     this.lastError = lastError;
     this.backoffMs = backoffMs;

@@ -2,57 +2,58 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteRelatedItemIdentifier {
   @JsonProperty("relatedItemIdentifier")
-  private String relatedItemIdentifier;
+  private @Nullable String relatedItemIdentifier;
   @JsonProperty("relatedItemIdentifierType")
-  private String relatedItemIdentifierType;
+  private @Nullable String relatedItemIdentifierType;
   @JsonProperty("relatedMetadataScheme")
-  private String relatedMetadataScheme;
+  private @Nullable String relatedMetadataScheme;
   @JsonProperty("schemeURI")
-  private String schemeUri;
+  private @Nullable String schemeUri;
   @JsonProperty("schemeType")
-  private String schemeType;
+  private @Nullable String schemeType;
 
-  public String getRelatedItemIdentifier() {
+  public @Nullable String getRelatedItemIdentifier() {
     return relatedItemIdentifier;
   }
 
-  public void setRelatedItemIdentifier(String relatedItemIdentifier) {
+  public void setRelatedItemIdentifier(@Nullable String relatedItemIdentifier) {
     this.relatedItemIdentifier = relatedItemIdentifier;
   }
 
-  public String getRelatedItemIdentifierType() {
+  public @Nullable String getRelatedItemIdentifierType() {
     return relatedItemIdentifierType;
   }
 
-  public void setRelatedItemIdentifierType(String relatedItemIdentifierType) {
+  public void setRelatedItemIdentifierType(@Nullable String relatedItemIdentifierType) {
     this.relatedItemIdentifierType = relatedItemIdentifierType;
   }
 
-  public String getRelatedMetadataScheme() {
+  public @Nullable String getRelatedMetadataScheme() {
     return relatedMetadataScheme;
   }
 
-  public void setRelatedMetadataScheme(String relatedMetadataScheme) {
+  public void setRelatedMetadataScheme(@Nullable String relatedMetadataScheme) {
     this.relatedMetadataScheme = relatedMetadataScheme;
   }
 
-  public String getSchemeUri() {
+  public @Nullable String getSchemeUri() {
     return schemeUri;
   }
 
-  public void setSchemeUri(String schemeUri) {
+  public void setSchemeUri(@Nullable String schemeUri) {
     this.schemeUri = schemeUri;
   }
 
-  public String getSchemeType() {
+  public @Nullable String getSchemeType() {
     return schemeType;
   }
 
-  public void setSchemeType(String schemeType) {
+  public void setSchemeType(@Nullable String schemeType) {
     this.schemeType = schemeType;
   }
 }

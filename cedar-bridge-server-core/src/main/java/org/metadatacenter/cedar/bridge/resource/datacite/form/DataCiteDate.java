@@ -2,37 +2,38 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteDate {
   @JsonProperty("date")
-  private String date;
+  private @Nullable String date;
   @JsonProperty("dateType")
-  private String dateType;
+  private @Nullable String dateType;
   @JsonProperty("dateInformation")
-  private String dateInformation;
+  private @Nullable String dateInformation;
 
-  public String getDate() {
+  public @Nullable String getDate() {
     return date;
   }
 
-  public void setDate(String date) {
+  public void setDate(@Nullable String date) {
     this.date = date;
   }
 
-  public String getDateType() {
+  public @Nullable String getDateType() {
     return dateType;
   }
 
-  public void setDateType(String dateType) {
+  public void setDateType(@Nullable String dateType) {
     this.dateType = dateType;
   }
 
-  public String getDateInformation() {
+  public @Nullable String getDateInformation() {
     return dateInformation;
   }
 
-  public void setDateInformation(String dateInformation) {
+  public void setDateInformation(@Nullable String dateInformation) {
     this.dateInformation = dateInformation;
   }
 }

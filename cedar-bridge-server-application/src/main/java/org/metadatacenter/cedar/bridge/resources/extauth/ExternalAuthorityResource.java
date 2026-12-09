@@ -20,6 +20,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.util.http.CedarError;
 import org.metadatacenter.cedar.bridge.resources.UpstreamRefusal;
 import org.metadatacenter.cedar.util.dw.CedarMicroserviceResource;
@@ -389,8 +390,12 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
    * and every outage of theirs went out as a 500.
    */
   private <T> T ask(String segment, AuthorityCircuitBreaker.Call<T> call) throws CedarException {
+    AuthorityCircuitBreaker breaker = breakersBySegment.get(segment);
+    if (breaker == null) {
+      throw new IllegalStateException("No circuit breaker guards the authority at " + segment);
+    }
     try {
-      return breakersBySegment.get(segment).call(call);
+      return breaker.call(call);
     } catch (RuntimeException e) {
       for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
         if (cause instanceof CedarException cedarException) {
@@ -430,8 +435,8 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
    *
    * @param requestedId the identifier a lookup asked for, or null for a search
    */
-  private static Response refused(ExternalAuthority authority, int registryStatus, String requestedId,
-                                  Map<String, Object> authorityAnswer, Object reasons) {
+  private static Response refused(ExternalAuthority authority, int registryStatus, @Nullable String requestedId,
+                                  Map<String, Object> authorityAnswer, @Nullable Object reasons) {
     String registry = authority.registryName();
     UpstreamRefusal refusal = new UpstreamRefusal(registry, registryStatus);
     String explanation = switch (refusal.kind()) {
@@ -448,7 +453,7 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
   }
 
   /** The reasons an authority read off a refusal, one per line, or nothing when it read none. */
-  private static String reasonText(Object reasons) {
+  private static String reasonText(@Nullable Object reasons) {
     StringJoiner lines = new StringJoiner("\n");
     if (reasons instanceof Collection<?> collection) {
       for (Object reason : collection) {

@@ -3,6 +3,7 @@ package org.metadatacenter.cedar.bridge.resources.extauth;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.ws.rs.core.MediaType;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.constant.HttpConstants;
 import org.metadatacenter.exception.CedarException;
 import org.metadatacenter.exception.CedarProcessingException;
@@ -180,7 +181,8 @@ public class NihGrantAuthority implements ExternalAuthority {
     return term;
   }
 
-  private static String buildDetails(String title, String org, String pi, String grantNum) {
+  private static String buildDetails(String title, @Nullable String org, @Nullable String pi,
+                                     @Nullable String grantNum) {
     StringBuilder sb = new StringBuilder();
     sb.append(title);
     if (org != null && !org.isBlank()) {
@@ -202,7 +204,7 @@ public class NihGrantAuthority implements ExternalAuthority {
     return headers;
   }
 
-  private static String asTextOrNull(JsonNode node, String field) {
+  private static @Nullable String asTextOrNull(JsonNode node, String field) {
     JsonNode value = node.path(field);
     return (value.isMissingNode() || value.isNull()) ? null : value.asText(null);
   }

@@ -2,77 +2,78 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteFundingReference {
   @JsonProperty("awardUri")
-  private String awardUri;
+  private @Nullable String awardUri;
   @JsonProperty("awardTitle")
-  private String awardTitle;
+  private @Nullable String awardTitle;
   @JsonProperty("funderName")
-  private String funderName;
+  private @Nullable String funderName;
   @JsonProperty("awardNumber")
-  private String awardNumber;
+  private @Nullable String awardNumber;
   @JsonProperty("funderIdentifier")
-  private String funderIdentifier;
+  private @Nullable String funderIdentifier;
   @JsonProperty("funderIdentifierType")
-  private String funderIdentifierType;
+  private @Nullable String funderIdentifierType;
   @JsonProperty("schemeUri")
-  private String schemeUri;
+  private @Nullable String schemeUri;
 
-  public String getAwardUri() {
+  public @Nullable String getAwardUri() {
     return awardUri;
   }
 
-  public void setAwardUri(String awardUri) {
+  public void setAwardUri(@Nullable String awardUri) {
     this.awardUri = awardUri;
   }
 
-  public String getAwardTitle() {
+  public @Nullable String getAwardTitle() {
     return awardTitle;
   }
 
-  public void setAwardTitle(String awardTitle) {
+  public void setAwardTitle(@Nullable String awardTitle) {
     this.awardTitle = awardTitle;
   }
 
-  public String getFunderName() {
+  public @Nullable String getFunderName() {
     return funderName;
   }
 
-  public void setFunderName(String funderName) {
+  public void setFunderName(@Nullable String funderName) {
     this.funderName = funderName;
   }
 
-  public String getAwardNumber() {
+  public @Nullable String getAwardNumber() {
     return awardNumber;
   }
 
-  public void setAwardNumber(String awardNumber) {
+  public void setAwardNumber(@Nullable String awardNumber) {
     this.awardNumber = awardNumber;
   }
 
-  public String getFunderIdentifier() {
+  public @Nullable String getFunderIdentifier() {
     return funderIdentifier;
   }
 
-  public void setFunderIdentifier(String funderIdentifier) {
+  public void setFunderIdentifier(@Nullable String funderIdentifier) {
     this.funderIdentifier = funderIdentifier;
   }
 
-  public String getFunderIdentifierType() {
+  public @Nullable String getFunderIdentifierType() {
     return funderIdentifierType;
   }
 
-  public void setFunderIdentifierType(String funderIdentifierType) {
+  public void setFunderIdentifierType(@Nullable String funderIdentifierType) {
     this.funderIdentifierType = funderIdentifierType;
   }
 
-  public String getSchemeUri() {
+  public @Nullable String getSchemeUri() {
     return schemeUri;
   }
 
-  public void setSchemeUri(String schemeUri) {
+  public void setSchemeUri(@Nullable String schemeUri) {
     this.schemeUri = schemeUri;
   }
 }

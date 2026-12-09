@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.bridge.resources.extauth;
 
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.exception.CedarException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,7 +53,7 @@ final class AuthorityCircuitBreaker {
   private final Supplier<Instant> clock;
 
   private int consecutiveFailures;
-  private Instant openedAt;
+  private @Nullable Instant openedAt;
   /** Held by the one request allowed through a half-open breaker, so only one probes at a time. */
   private final AtomicBoolean probing = new AtomicBoolean();
 

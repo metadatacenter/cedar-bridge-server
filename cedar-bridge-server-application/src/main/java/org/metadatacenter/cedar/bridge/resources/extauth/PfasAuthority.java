@@ -2,6 +2,7 @@ package org.metadatacenter.cedar.bridge.resources.extauth;
 
 import java.util.Locale;
 
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.cedar.bridge.resources.Substance;
 import org.metadatacenter.cedar.bridge.resources.SubstanceRegistry;
 
@@ -67,14 +68,14 @@ public class PfasAuthority implements ExternalAuthority {
 
     // Deterministic order: sort by preferred name (case-insensitive), then by DTXSID.
     matches.sort((a, b) -> {
-      String na = (a.getValue() == null) ? "" : a.getValue().getPreferredName();
-      String nb = (b.getValue() == null) ? "" : b.getValue().getPreferredName();
+      String na = sortName(a.getValue());
+      String nb = sortName(b.getValue());
       int cmp = na.compareToIgnoreCase(nb);
       if (cmp != 0) {
         return cmp;
       }
-      String ida = (a.getValue() == null) ? a.getKey() : a.getValue().getDtxsid();
-      String idb = (b.getValue() == null) ? b.getKey() : b.getValue().getDtxsid();
+      String ida = sortId(a);
+      String idb = sortId(b);
       return ida.compareTo(idb);
     });
 
@@ -130,7 +131,19 @@ public class PfasAuthority implements ExternalAuthority {
     throw new AuthorityNotReadyException("Substance data is still loading from EPA CompTox API.", retryAfterSeconds);
   }
 
-  private static String buildCompToxDetails(Substance s) {
+  /** The name a match sorts by. Every match has a preferred name, since only a name can match. */
+  private static String sortName(@Nullable Substance substance) {
+    String name = (substance == null) ? null : substance.getPreferredName();
+    return (name == null) ? "" : name;
+  }
+
+  /** The DTXSID a match sorts by, which is the key it is held under. */
+  private static String sortId(Map.Entry<String, Substance> match) {
+    String dtxsid = (match.getValue() == null) ? null : match.getValue().getDtxsid();
+    return (dtxsid == null) ? match.getKey() : dtxsid;
+  }
+
+  private static @Nullable String buildCompToxDetails(@Nullable Substance s) {
     if (s == null) {
       return null;
     }
@@ -172,7 +185,7 @@ public class PfasAuthority implements ExternalAuthority {
     return sb.length() == 0 ? null : sb.toString();
   }
 
-  private static void append(StringBuilder sb, String key, String value) {
+  private static void append(StringBuilder sb, String key, @Nullable String value) {
     if (value == null || value.isBlank()) {
       return;
     }
@@ -182,7 +195,7 @@ public class PfasAuthority implements ExternalAuthority {
     sb.append(key).append('=').append(value);
   }
 
-  private static boolean notBlank(String s) {
+  private static boolean notBlank(@Nullable String s) {
     return s != null && !s.isBlank();
   }
 

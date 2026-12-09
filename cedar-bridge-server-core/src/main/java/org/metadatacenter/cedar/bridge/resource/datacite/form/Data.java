@@ -1,17 +1,18 @@
 package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 public class Data {
   // To autogenerate the DOI, remove the "id" field
   @JsonProperty
-  private String id;
+  private @Nullable String id;
 
-  public String getId() {
+  public @Nullable String getId() {
     return id;
   }
 
-  public void setId(String id) {
+  public void setId(@Nullable String id) {
     this.id = id;
   }
 
@@ -22,6 +23,7 @@ public class Data {
   private Attributes attributes;
 
 
+  @SuppressWarnings("NullAway.Init")
   public Data() {
   }
 

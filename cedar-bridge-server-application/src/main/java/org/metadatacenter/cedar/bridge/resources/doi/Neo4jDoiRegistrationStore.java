@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.bridge.resources.doi;
 
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.server.neo4j.GraphTransactionTimeouts;
 import org.metadatacenter.server.neo4j.Neo4jDrivers;
@@ -67,7 +68,7 @@ public final class Neo4jDoiRegistrationStore implements DoiRegistrationStore, Au
 
   @Override
   public DoiRegistration advance(String sourceArtifactId, String doi, DoiRegistrationState state,
-                                 String dataCiteResponse) {
+                                 @Nullable String dataCiteResponse) {
     ensureSchema();
     List<String> earlier = new ArrayList<>();
     for (DoiRegistrationState candidate : DoiRegistrationState.values()) {
@@ -147,8 +148,16 @@ public final class Neo4jDoiRegistrationStore implements DoiRegistrationStore, Au
         superseded.add(String.valueOf(entry));
       }
     }
-    return new DoiRegistration((String) properties.get("sourceArtifactId"), (String) properties.get("doi"),
-        DoiRegistrationState.valueOf((String) properties.get("state")), (String) properties.get("dataCiteResponse"),
+    return new DoiRegistration(required(properties, "sourceArtifactId"), required(properties, "doi"),
+        DoiRegistrationState.valueOf(required(properties, "state")), (String) properties.get("dataCiteResponse"),
         superseded);
+  }
+
+  /** A property every stored record holds. A record without it cannot be read as a registration. */
+  private static String required(Map<String, Object> properties, String name) {
+    if (!(properties.get(name) instanceof String value)) {
+      throw new IllegalStateException("The DOI record holds no " + name);
+    }
+    return value;
   }
 }

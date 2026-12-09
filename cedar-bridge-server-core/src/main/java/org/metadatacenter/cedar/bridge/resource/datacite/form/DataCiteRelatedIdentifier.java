@@ -2,77 +2,78 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteRelatedIdentifier {
   @JsonProperty("schemeUri")
-  private String schemeUri;
+  private @Nullable String schemeUri;
   @JsonProperty("schemeType")
-  private String schemeType;
+  private @Nullable String schemeType;
   @JsonProperty("relationType")
-  private String relationType;
+  private @Nullable String relationType;
   @JsonProperty("relatedIdentifier")
-  private String relatedIdentifier;
+  private @Nullable String relatedIdentifier;
   @JsonProperty("resourceTypeGeneral")
-  private String resourceTypeGeneral;
+  private @Nullable String resourceTypeGeneral;
   @JsonProperty("relatedIdentifierType")
-  private String relatedIdentifierType;
+  private @Nullable String relatedIdentifierType;
   @JsonProperty("relatedMetadataScheme")
-  private String relatedMetadataScheme;
+  private @Nullable String relatedMetadataScheme;
 
-  public String getSchemeUri() {
+  public @Nullable String getSchemeUri() {
     return schemeUri;
   }
 
-  public void setSchemeUri(String schemeUri) {
+  public void setSchemeUri(@Nullable String schemeUri) {
     this.schemeUri = schemeUri;
   }
 
-  public String getSchemeType() {
+  public @Nullable String getSchemeType() {
     return schemeType;
   }
 
-  public void setSchemeType(String schemeType) {
+  public void setSchemeType(@Nullable String schemeType) {
     this.schemeType = schemeType;
   }
 
-  public String getRelationType() {
+  public @Nullable String getRelationType() {
     return relationType;
   }
 
-  public void setRelationType(String relationType) {
+  public void setRelationType(@Nullable String relationType) {
     this.relationType = relationType;
   }
 
-  public String getRelatedIdentifier() {
+  public @Nullable String getRelatedIdentifier() {
     return relatedIdentifier;
   }
 
-  public void setRelatedIdentifier(String relatedIdentifier) {
+  public void setRelatedIdentifier(@Nullable String relatedIdentifier) {
     this.relatedIdentifier = relatedIdentifier;
   }
 
-  public String getResourceTypeGeneral() {
+  public @Nullable String getResourceTypeGeneral() {
     return resourceTypeGeneral;
   }
 
-  public void setResourceTypeGeneral(String resourceTypeGeneral) {
+  public void setResourceTypeGeneral(@Nullable String resourceTypeGeneral) {
     this.resourceTypeGeneral = resourceTypeGeneral;
   }
 
-  public String getRelatedIdentifierType() {
+  public @Nullable String getRelatedIdentifierType() {
     return relatedIdentifierType;
   }
 
-  public void setRelatedIdentifierType(String relatedIdentifierType) {
+  public void setRelatedIdentifierType(@Nullable String relatedIdentifierType) {
     this.relatedIdentifierType = relatedIdentifierType;
   }
 
-  public String getRelatedMetadataScheme() {
+  public @Nullable String getRelatedMetadataScheme() {
     return relatedMetadataScheme;
   }
 
-  public void setRelatedMetadataScheme(String relatedMetadataScheme) {
+  public void setRelatedMetadataScheme(@Nullable String relatedMetadataScheme) {
     this.relatedMetadataScheme = relatedMetadataScheme;
   }
 }

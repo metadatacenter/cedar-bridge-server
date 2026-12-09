@@ -2,57 +2,58 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteRelatedItemContributor {
   @JsonProperty("name")
-  private String name;
+  private @Nullable String name;
   @JsonProperty("nameType")
-  private String nameType;
+  private @Nullable String nameType;
   @JsonProperty("givenName")
-  private String givenName;
+  private @Nullable String givenName;
   @JsonProperty("familyName")
-  private String familyName;
+  private @Nullable String familyName;
   @JsonProperty("contributorType")
-  private String contributorType;
+  private @Nullable String contributorType;
 
-  public String getName() {
+  public @Nullable String getName() {
     return name;
   }
 
-  public void setName(String name) {
+  public void setName(@Nullable String name) {
     this.name = name;
   }
 
-  public String getNameType() {
+  public @Nullable String getNameType() {
     return nameType;
   }
 
-  public void setNameType(String nameType) {
+  public void setNameType(@Nullable String nameType) {
     this.nameType = nameType;
   }
 
-  public String getGivenName() {
+  public @Nullable String getGivenName() {
     return givenName;
   }
 
-  public void setGivenName(String givenName) {
+  public void setGivenName(@Nullable String givenName) {
     this.givenName = givenName;
   }
 
-  public String getFamilyName() {
+  public @Nullable String getFamilyName() {
     return familyName;
   }
 
-  public void setFamilyName(String familyName) {
+  public void setFamilyName(@Nullable String familyName) {
     this.familyName = familyName;
   }
 
-  public String getContributorType() {
+  public @Nullable String getContributorType() {
     return contributorType;
   }
 
-  public void setContributorType(String contributorType) {
+  public void setContributorType(@Nullable String contributorType) {
     this.contributorType = contributorType;
   }
 }

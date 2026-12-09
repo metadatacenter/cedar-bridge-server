@@ -138,7 +138,7 @@ public final class CedarInstanceParser {
   private static <T, C> boolean fillElement(ParentInstanceArtifact instance, Element<T, C> element, T target,
                                             Context context) throws DataCiteInstanceValidationException {
     ElementInstanceArtifact entry = instance.singleInstanceElementInstances().get(element.field());
-    if (InstanceValues.isBlank(entry)) {
+    if (entry == null || InstanceValues.isBlank(entry)) {
       return false;
     }
     C item = element.create().get();

@@ -2,57 +2,58 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteSubject {
   @JsonProperty("subject")
-  private String subject;
+  private @Nullable String subject;
   @JsonProperty("schemeUri")
-  private String schemeUri;
+  private @Nullable String schemeUri;
   @JsonProperty("subjectScheme")
-  private String subjectScheme;
+  private @Nullable String subjectScheme;
   @JsonProperty("classificationCode")
-  private String classificationCode;
+  private @Nullable String classificationCode;
   @JsonProperty("valueUri")
-  private String valueUri;
+  private @Nullable String valueUri;
 
-  public String getValueUri() {
+  public @Nullable String getValueUri() {
     return valueUri;
   }
 
-  public void setValueUri(String valueUri) {
+  public void setValueUri(@Nullable String valueUri) {
     this.valueUri = valueUri;
   }
 
-  public String getSubject() {
+  public @Nullable String getSubject() {
     return subject;
   }
 
-  public void setSubject(String subject) {
+  public void setSubject(@Nullable String subject) {
     this.subject = subject;
   }
 
-  public String getSchemeUri() {
+  public @Nullable String getSchemeUri() {
     return schemeUri;
   }
 
-  public void setSchemeUri(String schemeUri) {
+  public void setSchemeUri(@Nullable String schemeUri) {
     this.schemeUri = schemeUri;
   }
 
-  public String getSubjectScheme() {
+  public @Nullable String getSubjectScheme() {
     return subjectScheme;
   }
 
-  public void setSubjectScheme(String subjectScheme) {
+  public void setSubjectScheme(@Nullable String subjectScheme) {
     this.subjectScheme = subjectScheme;
   }
 
-  public String getClassificationCode() {
+  public @Nullable String getClassificationCode() {
     return classificationCode;
   }
 
-  public void setClassificationCode(String classificationCode) {
+  public void setClassificationCode(@Nullable String classificationCode) {
     this.classificationCode = classificationCode;
   }
 }

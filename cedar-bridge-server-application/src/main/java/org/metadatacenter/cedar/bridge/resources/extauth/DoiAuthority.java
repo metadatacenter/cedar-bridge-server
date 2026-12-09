@@ -3,6 +3,7 @@ package org.metadatacenter.cedar.bridge.resources.extauth;
 import java.util.Locale;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.constant.HttpConstants;
 import org.metadatacenter.exception.CedarProcessingException;
 
@@ -182,7 +183,7 @@ public class DoiAuthority implements ExternalAuthority {
     return AuthorityDetailsAnswer.found(body);
   }
 
-  private static String title(JsonNode attributes) {
+  private static @Nullable String title(JsonNode attributes) {
     JsonNode titles = attributes.path("titles");
     return titles.isArray() && titles.size() > 0 ? titles.get(0).path("title").asText(null) : null;
   }

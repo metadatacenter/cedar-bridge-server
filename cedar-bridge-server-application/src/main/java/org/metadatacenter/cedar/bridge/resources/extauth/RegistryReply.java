@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ParseException;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.constant.HttpConstants;
 import org.metadatacenter.exception.CedarProcessingException;
 import org.metadatacenter.http.CedarResponseStatus;
@@ -35,9 +36,9 @@ import java.util.Map;
 final class RegistryReply {
 
   private final int status;
-  private final String body;
+  private final @Nullable String body;
 
-  private RegistryReply(int status, String body) {
+  private RegistryReply(int status, @Nullable String body) {
     this.status = status;
     this.body = body;
   }
@@ -103,7 +104,7 @@ final class RegistryReply {
    * according to the registry's status whatever its body holds, so an HTML error page is no reason to
    * fail.
    */
-  JsonNode refusal() {
+  @Nullable JsonNode refusal() {
     try {
       return body == null ? null : JsonMapper.STRICT_MAPPER.readTree(body);
     } catch (IOException e) {
