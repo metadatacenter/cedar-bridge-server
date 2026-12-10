@@ -1,6 +1,7 @@
 package org.metadatacenter.cedar.bridge.resource.datacite;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.artifacts.model.core.ControlledTermField;
 import org.metadatacenter.artifacts.model.core.ElementInstanceArtifact;
 import org.metadatacenter.artifacts.model.core.ElementSchemaArtifact;
@@ -68,7 +69,7 @@ public final class DataCiteMetadataParser {
    */
   public static ObjectNode getDefaultInstance(String sourceArtifactId, String userID, TemplateSchemaArtifact template,
                                               CedarConfig cedarConfig) {
-    String resourceType = CedarFQResourceId.build(sourceArtifactId).getType().getValue();
+    String resourceType = GenerateOpenViewUrl.resourceIdOf(sourceArtifactId).getType().getValue();
     DataCiteType types = new DataCiteType();
     types.setResourceType(resourceType.substring(0, 1).toUpperCase(Locale.ROOT) + resourceType.substring(1));
     Attributes known = new Attributes();
@@ -167,7 +168,8 @@ public final class DataCiteMetadataParser {
    * The value a field takes for content from DataCite, or null for none. A literal keeps an empty
    * string, which the form shows as typed. A term or a link has no empty form, so an empty one is none.
    */
-  private static FieldInstanceArtifact fieldValue(FieldSchemaArtifact schema, Part part, String content) {
+  private static @Nullable FieldInstanceArtifact fieldValue(FieldSchemaArtifact schema, Part part,
+                                                       @Nullable String content) {
     if (content == null || (part != Part.VALUE && content.isEmpty())) {
       return null;
     }
@@ -190,7 +192,7 @@ public final class DataCiteMetadataParser {
     }
   }
 
-  private static FieldInstanceArtifact link(FieldSchemaArtifact schema, List<URI> types, String iri) {
+  private static @Nullable FieldInstanceArtifact link(FieldSchemaArtifact schema, List<URI> types, String iri) {
     try {
       return iriValue(types, Optional.of(iri), null);
     } catch (IllegalArgumentException e) {
@@ -199,7 +201,7 @@ public final class DataCiteMetadataParser {
     }
   }
 
-  private static FieldInstanceArtifact iriValue(List<URI> types, Optional<String> iri, String label) {
+  private static FieldInstanceArtifact iriValue(List<URI> types, Optional<String> iri, @Nullable String label) {
     return FieldInstanceArtifact.createWithIri(types, iri, Optional.empty(), Optional.ofNullable(label),
         Optional.empty(), Optional.empty(), Optional.empty(), false);
   }

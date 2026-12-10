@@ -2,159 +2,160 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteRelatedItem {
   @JsonProperty("relatedItemType")
-  private String relatedItemType;
+  private @Nullable String relatedItemType;
   @JsonProperty("relationType")
-  private String relationType;
+  private @Nullable String relationType;
   @JsonProperty("volume")
-  private String volume;
+  private @Nullable String volume;
   @JsonProperty("issue")
-  private String issue;
+  private @Nullable String issue;
   @JsonProperty("firstPage")
-  private String firstPage;
+  private @Nullable String firstPage;
   @JsonProperty("lastPage")
-  private String lastPage;
+  private @Nullable String lastPage;
   @JsonProperty("publicationYear")
-  private Integer publicationYear;
+  private @Nullable Integer publicationYear;
   @JsonProperty("publisher")
-  private String publisher;
+  private @Nullable String publisher;
   @JsonProperty("edition")
-  private String edition;
+  private @Nullable String edition;
   @JsonProperty("relatedItemIdentifier")
-  private DataCiteRelatedItemIdentifier relatedItemIdentifier;
+  private @Nullable DataCiteRelatedItemIdentifier relatedItemIdentifier;
   @JsonProperty("creators")
-  private List<DataCiteCreator> creators;
+  private @Nullable List<DataCiteCreator> creators;
   @JsonProperty("titles")
-  private List<DataCiteTitle> titles;
+  private @Nullable List<DataCiteTitle> titles;
   @JsonProperty("number")
-  private String number;
+  private @Nullable String number;
   @JsonProperty("numberType")
-  private String numberType;
+  private @Nullable String numberType;
   @JsonProperty("contributors")
-  private List<DataCiteRelatedItemContributor> contributors;
+  private @Nullable List<DataCiteRelatedItemContributor> contributors;
 
-  public String getRelatedItemType() {
+  public @Nullable String getRelatedItemType() {
     return relatedItemType;
   }
 
-  public void setRelatedItemType(String relatedItemType) {
+  public void setRelatedItemType(@Nullable String relatedItemType) {
     this.relatedItemType = relatedItemType;
   }
 
-  public String getRelationType() {
+  public @Nullable String getRelationType() {
     return relationType;
   }
 
-  public void setRelationType(String relationType) {
+  public void setRelationType(@Nullable String relationType) {
     this.relationType = relationType;
   }
 
-  public String getVolume() {
+  public @Nullable String getVolume() {
     return volume;
   }
 
-  public void setVolume(String volume) {
+  public void setVolume(@Nullable String volume) {
     this.volume = volume;
   }
 
-  public String getIssue() {
+  public @Nullable String getIssue() {
     return issue;
   }
 
-  public void setIssue(String issue) {
+  public void setIssue(@Nullable String issue) {
     this.issue = issue;
   }
 
-  public String getFirstPage() {
+  public @Nullable String getFirstPage() {
     return firstPage;
   }
 
-  public void setFirstPage(String firstPage) {
+  public void setFirstPage(@Nullable String firstPage) {
     this.firstPage = firstPage;
   }
 
-  public String getLastPage() {
+  public @Nullable String getLastPage() {
     return lastPage;
   }
 
-  public void setLastPage(String lastPage) {
+  public void setLastPage(@Nullable String lastPage) {
     this.lastPage = lastPage;
   }
 
-  public Integer getPublicationYear() {
+  public @Nullable Integer getPublicationYear() {
     return publicationYear;
   }
 
-  public void setPublicationYear(Integer publicationYear) {
+  public void setPublicationYear(@Nullable Integer publicationYear) {
     this.publicationYear = publicationYear;
   }
 
-  public String getPublisher() {
+  public @Nullable String getPublisher() {
     return publisher;
   }
 
-  public void setPublisher(String publisher) {
+  public void setPublisher(@Nullable String publisher) {
     this.publisher = publisher;
   }
 
-  public String getEdition() {
+  public @Nullable String getEdition() {
     return edition;
   }
 
-  public void setEdition(String edition) {
+  public void setEdition(@Nullable String edition) {
     this.edition = edition;
   }
 
-  public DataCiteRelatedItemIdentifier getRelatedItemIdentifier() {
+  public @Nullable DataCiteRelatedItemIdentifier getRelatedItemIdentifier() {
     return relatedItemIdentifier;
   }
 
-  public void setRelatedItemIdentifier(DataCiteRelatedItemIdentifier relatedItemIdentifier) {
+  public void setRelatedItemIdentifier(@Nullable DataCiteRelatedItemIdentifier relatedItemIdentifier) {
     this.relatedItemIdentifier = relatedItemIdentifier;
   }
 
-  public List<DataCiteCreator> getCreators() {
+  public @Nullable List<DataCiteCreator> getCreators() {
     return creators;
   }
 
-  public void setCreators(List<DataCiteCreator> creators) {
+  public void setCreators(@Nullable List<DataCiteCreator> creators) {
     this.creators = creators;
   }
 
-  public List<DataCiteTitle> getTitles() {
+  public @Nullable List<DataCiteTitle> getTitles() {
     return titles;
   }
 
-  public void setTitles(List<DataCiteTitle> titles) {
+  public void setTitles(@Nullable List<DataCiteTitle> titles) {
     this.titles = titles;
   }
 
-  public String getNumber() {
+  public @Nullable String getNumber() {
     return number;
   }
 
-  public void setNumber(String number) {
+  public void setNumber(@Nullable String number) {
     this.number = number;
   }
 
-  public String getNumberType() {
+  public @Nullable String getNumberType() {
     return numberType;
   }
 
-  public void setNumberType(String numberType) {
+  public void setNumberType(@Nullable String numberType) {
     this.numberType = numberType;
   }
 
-  public List<DataCiteRelatedItemContributor> getContributors() {
+  public @Nullable List<DataCiteRelatedItemContributor> getContributors() {
     return contributors;
   }
 
-  public void setContributors(List<DataCiteRelatedItemContributor> contributors) {
+  public void setContributors(@Nullable List<DataCiteRelatedItemContributor> contributors) {
     this.contributors = contributors;
   }
 }

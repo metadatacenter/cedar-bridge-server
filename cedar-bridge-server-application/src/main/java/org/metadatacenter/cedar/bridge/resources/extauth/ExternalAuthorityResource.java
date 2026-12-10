@@ -20,6 +20,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.util.http.CedarError;
 import org.metadatacenter.cedar.bridge.resources.UpstreamRefusal;
 import org.metadatacenter.cedar.util.dw.CedarMicroserviceResource;
@@ -47,7 +48,7 @@ import static org.metadatacenter.constant.CedarQueryParameters.QP_OFFSET;
 import static org.metadatacenter.constant.CedarQueryParameters.QP_Q;
 
 /**
- * The bridge's external-authority surface: two routes, seven authorities.
+ * The bridge's external-authority surface: three routes, seven authorities.
  *
  * <p>These were seven resource classes of near-identical shape, and everything they shared was
  * shared by having been copied — the parameters, the pagination defaults, the rule rejecting a bad
@@ -64,7 +65,7 @@ import static org.metadatacenter.constant.CedarQueryParameters.QP_Q;
  *
  * <h2>These routes are anonymous on purpose, and they are not free</h2>
  *
- * <p>Neither method resolves a user. That is deliberate and inherited: all seven classes this
+ * <p>None of the routes resolves a user. That is deliberate and inherited: all seven classes this
  * replaced were open, because the registries behind them are public, and third-party deployments of
  * the embeddable editor reach them without a CEDAR session. {@code DataCiteResource}, registered in
  * the same application, asserts {@code LoggedIn} on every route, so the difference is a choice
@@ -108,7 +109,7 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
 
   private static final String AUTHORITY_ANSWER = "authorityAnswer";
 
-  /** How both routes answer a registry's refusal, as their documentation states it. */
+  /** How the search and lookup routes answer a registry's refusal, as their documentation states it. */
   private static final String REFUSAL_BODY = "A registry's refusal is answered in the shared error body "
       + "(upstreamServerError), with the registry's status in parameters.upstreamStatusCode, the registry in "
       + "parameters.upstreamService, and the authority's answer in objects.authorityAnswer, where `found` is false";
@@ -389,8 +390,12 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
    * and every outage of theirs went out as a 500.
    */
   private <T> T ask(String segment, AuthorityCircuitBreaker.Call<T> call) throws CedarException {
+    AuthorityCircuitBreaker breaker = breakersBySegment.get(segment);
+    if (breaker == null) {
+      throw new IllegalStateException("No circuit breaker guards the authority at " + segment);
+    }
     try {
-      return breakersBySegment.get(segment).call(call);
+      return breaker.call(call);
     } catch (RuntimeException e) {
       for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
         if (cause instanceof CedarException cedarException) {
@@ -430,8 +435,8 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
    *
    * @param requestedId the identifier a lookup asked for, or null for a search
    */
-  private static Response refused(ExternalAuthority authority, int registryStatus, String requestedId,
-                                  Map<String, Object> authorityAnswer, Object reasons) {
+  private static Response refused(ExternalAuthority authority, int registryStatus, @Nullable String requestedId,
+                                  Map<String, Object> authorityAnswer, @Nullable Object reasons) {
     String registry = authority.registryName();
     UpstreamRefusal refusal = new UpstreamRefusal(registry, registryStatus);
     String explanation = switch (refusal.kind()) {
@@ -448,7 +453,7 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
   }
 
   /** The reasons an authority read off a refusal, one per line, or nothing when it read none. */
-  private static String reasonText(Object reasons) {
+  private static String reasonText(@Nullable Object reasons) {
     StringJoiner lines = new StringJoiner("\n");
     if (reasons instanceof Collection<?> collection) {
       for (Object reason : collection) {

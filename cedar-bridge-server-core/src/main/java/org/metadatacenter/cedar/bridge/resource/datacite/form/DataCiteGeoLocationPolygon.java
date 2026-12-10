@@ -2,29 +2,30 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteGeoLocationPolygon {
   @JsonProperty("polygonPoint")
-  private List<DataCiteGeoLocationPoint> polygonPointsList;
+  private @Nullable List<DataCiteGeoLocationPoint> polygonPointsList;
   @JsonProperty("inPolygonPoint")
-  private DataCiteGeoLocationPoint inPolygonPoint;
+  private @Nullable DataCiteGeoLocationPoint inPolygonPoint;
 
-  public List<DataCiteGeoLocationPoint> getPolygonPointsList() {
+  public @Nullable List<DataCiteGeoLocationPoint> getPolygonPointsList() {
     return polygonPointsList;
   }
 
-  public void setPolygonPointsList(List<DataCiteGeoLocationPoint> polygonPointsList) {
+  public void setPolygonPointsList(@Nullable List<DataCiteGeoLocationPoint> polygonPointsList) {
     this.polygonPointsList = polygonPointsList;
   }
 
-  public DataCiteGeoLocationPoint getInPolygonPoint() {
+  public @Nullable DataCiteGeoLocationPoint getInPolygonPoint() {
     return inPolygonPoint;
   }
 
-  public void setInPolygonPoint(DataCiteGeoLocationPoint inPolygonPoint) {
+  public void setInPolygonPoint(@Nullable DataCiteGeoLocationPoint inPolygonPoint) {
     this.inPolygonPoint = inPolygonPoint;
   }
 }

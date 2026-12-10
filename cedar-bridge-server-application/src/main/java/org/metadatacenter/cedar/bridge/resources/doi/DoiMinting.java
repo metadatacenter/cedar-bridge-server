@@ -1,5 +1,8 @@
 package org.metadatacenter.cedar.bridge.resources.doi;
 
+import org.metadatacenter.error.CedarErrorKey;
+import org.metadatacenter.error.CedarErrorPack;
+import org.metadatacenter.exception.CedarBadRequestException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -9,6 +12,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.artifacts.model.core.TemplateInstanceArtifact;
 import org.metadatacenter.artifacts.model.core.TemplateSchemaArtifact;
 import org.metadatacenter.artifacts.model.reader.ArtifactParseException;
@@ -111,12 +115,12 @@ public final class DoiMinting {
   }
 
   /** The refusal every route gives while DataCite integration is switched off, or null while it is on. */
-  public Response refusalWhileDisabled() {
+  public @Nullable Response refusalWhileDisabled() {
     return settings.enabled() ? null : DoiResponses.disabled();
   }
 
   /** The refusal of a registration state other than {@code draft} or {@code publish}, or null for either. */
-  public static Response refusalOfState(String state) {
+  public static @Nullable Response refusalOfState(String state) {
     if (DataciteConstants.DRAFT.equals(state) || DataciteConstants.PUBLISH.equals(state)) {
       return null;
     }
@@ -124,7 +128,7 @@ public final class DoiMinting {
   }
 
   /** The refusal of metadata that failed validation against the DataCite template, or null for valid metadata. */
-  static Response refusalOfMetadata(Pair<Boolean, JsonNode> validationResult) {
+  static @Nullable Response refusalOfMetadata(Pair<Boolean, JsonNode> validationResult) {
     return Boolean.TRUE.equals(validationResult.getLeft()) ? null
         : DoiResponses.invalidMetadata(validationResult.getRight());
   }
@@ -200,7 +204,7 @@ public final class DoiMinting {
    * or a pre-filled instance. Nothing is written, to DataCite, to the artifact or to the record.
    */
   public Response start(CedarRequestContext c, String sourceArtifactId) throws CedarException {
-    String userId = c.getCedarUser().getId();
+    String userId = c.requireCedarUser().getId();
     JsonNode templateDocument = artifacts.read(CedarResourceType.TEMPLATE,
         CedarTemplateId.build(settings.templateId()), c);
     TemplateSchemaArtifact template;
@@ -266,7 +270,8 @@ public final class DoiMinting {
    * What DataCite holds for the recorded DOI, read by its identifier. A DOI DataCite does not hold, or
    * holds for another landing page, is no draft of this artifact's.
    */
-  private Draft recordedDraft(Source source, DoiRegistration registration) throws IOException, InterruptedException {
+  private @Nullable Draft recordedDraft(Source source, DoiRegistration registration)
+      throws IOException, InterruptedException {
     Answer held = dataCite.read(registration.doi());
     if (held.status() == 404) {
       return null;
@@ -285,7 +290,7 @@ public final class DoiMinting {
    * The first draft DataCite lists for the artifact's landing page, for an artifact with no record. Only
    * a draft begun before CEDAR recorded its DOIs is found this way.
    */
-  private Draft unrecordedDraft(Source source) throws IOException, InterruptedException {
+  private @Nullable Draft unrecordedDraft(Source source) throws IOException, InterruptedException {
     Answer listed = dataCite.listDrafts(landingPage(source));
     if (listed.status() != 200) {
       throw new DoiResponses.DataCiteLookupRefused(listed.status(), listed.body());
@@ -350,11 +355,11 @@ public final class DoiMinting {
       DoiRegistration registration = recorded.orElse(null);
       boolean absent = false;
       if (registration == null) {
-        registration = adoptUnrecordedDraft(source, c.getCedarUser().getId());
+        registration = adoptUnrecordedDraft(source, c.requireCedarUser().getId());
       }
       if (registration == null) {
         String doi = settings.prefix() + "/" + suffixes.get();
-        registration = registrations.claim(source.id(), doi, RESERVED, c.getCedarUser().getId());
+        registration = registrations.claim(source.id(), doi, RESERVED, c.requireCedarUser().getId());
         // Nothing has asked DataCite for a DOI this request has just reserved, so DataCite cannot hold
         // it, unless it is another artifact's, which DataCite's refusal to register it shows.
         absent = registration.doi().equals(doi) && registration.state() == RESERVED;
@@ -388,7 +393,8 @@ public final class DoiMinting {
   }
 
   /** Records the draft DataCite lists for an artifact with no record, so the artifact keeps that draft. */
-  private DoiRegistration adoptUnrecordedDraft(Source source, String userId) throws IOException, InterruptedException {
+  private @Nullable DoiRegistration adoptUnrecordedDraft(Source source, String userId)
+      throws IOException, InterruptedException {
     Draft draft = unrecordedDraft(source);
     return draft == null ? null : registrations.claim(source.id(), draft.doi(), DRAFT, userId);
   }
@@ -514,12 +520,13 @@ public final class DoiMinting {
   }
 
   /** Asks the resource server to record the DOI on the artifact, and answers its failure, or null on success. */
-  Response recordOnArtifact(CedarRequestContext context, String sourceArtifactId, String doiName) {
+  @Nullable Response recordOnArtifact(CedarRequestContext context, String sourceArtifactId, String doiName) {
     return recordOnArtifact(context, sourceArtifactId, "*", doiName);
   }
 
   /** Asks the resource server to record the DOI on the artifact with its ETag, and answers its failure, or null on success. */
-  Response recordOnArtifact(CedarRequestContext context, String sourceArtifactId, String etag, String doiName) {
+  @Nullable Response recordOnArtifact(CedarRequestContext context, String sourceArtifactId, @Nullable String etag,
+                                     String doiName) {
     String annotationUrl = cedarConfig.getMicroserviceUrlUtil().getResource().getArtifactAnnotations(sourceArtifactId);
     ObjectNode commandContent = JsonMapper.STRICT_MAPPER.createObjectNode();
     commandContent.put(DataciteConstants.DOI, doiName);
@@ -547,19 +554,38 @@ public final class DoiMinting {
   // The source artifact
 
   /** The artifact a DOI is for, as the resource server returned it. */
-  private record Source(String id, CedarResourceType type, CedarArtifactId typedId, JsonNode document, String etag) {}
+  private record Source(String id, CedarResourceType type, CedarArtifactId typedId, JsonNode document,
+                        @Nullable String etag) {}
 
   private Source source(CedarRequestContext c, String sourceArtifactId) throws CedarException {
     String id = cedarConfig.getLinkedDataUtil().resolveResourceId(sourceArtifactId);
     CedarFQResourceId resourceId = CedarFQResourceId.build(id);
+    if (resourceId == null) {
+      throw notAnArtifact(sourceArtifactId);
+    }
     CedarArtifactId typedId = CedarArtifactId.build(id, resourceId.getType());
+    if (typedId == null) {
+      throw notAnArtifact(sourceArtifactId);
+    }
     var loaded = artifacts.readWithEtag(resourceId.getType(), typedId, c);
     return new Source(id, resourceId.getType(), typedId, loaded.document(), loaded.etag());
   }
 
+  /** The refusal of a DOI source that identifies no artifact, such as a folder or a user. */
+  private static CedarBadRequestException notAnArtifact(String sourceArtifactId) {
+    return new CedarBadRequestException(new CedarErrorPack()
+        .errorKey(CedarErrorKey.INVALID_INPUT)
+        .message("A DOI can be minted only for a CEDAR artifact")
+        .parameter("sourceArtifactId", sourceArtifactId));
+  }
+
   /** The URL a DOI for the artifact resolves to, which CEDAR always registers. */
   private String landingPage(Source source) {
-    return GenerateOpenViewUrl.getOpenViewUrl(source.id(), cedarConfig);
+    String landingPage = GenerateOpenViewUrl.getOpenViewUrl(source.id(), cedarConfig);
+    if (landingPage == null) {
+      throw new IllegalStateException("A " + source.type().getValue() + " has no OpenView landing page for a DOI");
+    }
+    return landingPage;
   }
 
   /** Whether DataCite's attributes for a DOI are this artifact's, which its landing page shows. */
@@ -568,7 +594,7 @@ public final class DoiMinting {
   }
 
   /** The DOI the artifact carries in its annotations, as a resolver URL, or null when it carries none. */
-  private static String carriedDoi(JsonNode sourceArtifact) {
+  private static @Nullable String carriedDoi(JsonNode sourceArtifact) {
     JsonNode doi = sourceArtifact.path(ModelNodeNames.ANNOTATIONS).path(ModelNodeNames.DATACITE_DOI_URI).get(LinkedData.ID);
     return doi == null ? null : doi.textValue();
   }

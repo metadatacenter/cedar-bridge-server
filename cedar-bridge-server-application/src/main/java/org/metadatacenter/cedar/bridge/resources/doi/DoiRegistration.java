@@ -1,5 +1,7 @@
 package org.metadatacenter.cedar.bridge.resources.doi;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -15,7 +17,7 @@ import java.util.Objects;
  *                         hold for it, oldest first
  */
 public record DoiRegistration(String sourceArtifactId, String doi, DoiRegistrationState state,
-                              String dataCiteResponse, List<String> supersededDois) {
+                              @Nullable String dataCiteResponse, List<String> supersededDois) {
 
   public DoiRegistration {
     Objects.requireNonNull(sourceArtifactId, "sourceArtifactId");

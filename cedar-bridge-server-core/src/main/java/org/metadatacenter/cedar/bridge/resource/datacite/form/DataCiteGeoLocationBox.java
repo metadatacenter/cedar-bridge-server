@@ -2,47 +2,48 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteGeoLocationBox {
   @JsonProperty("eastBoundLongitude")
-  private Float eastBoundLongitude;
+  private @Nullable Float eastBoundLongitude;
   @JsonProperty("northBoundLatitude")
-  private Float northBoundLatitude;
+  private @Nullable Float northBoundLatitude;
   @JsonProperty("southBoundLatitude")
-  private Float southBoundLatitude;
+  private @Nullable Float southBoundLatitude;
   @JsonProperty("westBoundLongitude")
-  private Float westBoundLongitude;
+  private @Nullable Float westBoundLongitude;
 
-  public Float getEastBoundLongitude() {
+  public @Nullable Float getEastBoundLongitude() {
     return eastBoundLongitude;
   }
 
-  public void setEastBoundLongitude(Float eastBoundLongitude) {
+  public void setEastBoundLongitude(@Nullable Float eastBoundLongitude) {
     this.eastBoundLongitude = eastBoundLongitude;
   }
 
-  public Float getNorthBoundLatitude() {
+  public @Nullable Float getNorthBoundLatitude() {
     return northBoundLatitude;
   }
 
-  public void setNorthBoundLatitude(Float northBoundLatitude) {
+  public void setNorthBoundLatitude(@Nullable Float northBoundLatitude) {
     this.northBoundLatitude = northBoundLatitude;
   }
 
-  public Float getSouthBoundLatitude() {
+  public @Nullable Float getSouthBoundLatitude() {
     return southBoundLatitude;
   }
 
-  public void setSouthBoundLatitude(Float southBoundLatitude) {
+  public void setSouthBoundLatitude(@Nullable Float southBoundLatitude) {
     this.southBoundLatitude = southBoundLatitude;
   }
 
-  public Float getWestBoundLongitude() {
+  public @Nullable Float getWestBoundLongitude() {
     return westBoundLongitude;
   }
 
-  public void setWestBoundLongitude(Float westBoundLongitude) {
+  public void setWestBoundLongitude(@Nullable Float westBoundLongitude) {
     this.westBoundLongitude = westBoundLongitude;
   }
 }

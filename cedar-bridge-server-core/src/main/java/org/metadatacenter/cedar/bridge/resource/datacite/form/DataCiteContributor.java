@@ -2,79 +2,80 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteContributor {
   @JsonProperty("name")
-  private String name;
+  private @Nullable String name;
   @JsonProperty("nameType")
-  private String nameType;
+  private @Nullable String nameType;
   @JsonProperty("givenName")
-  private String givenName;
+  private @Nullable String givenName;
   @JsonProperty("familyName")
-  private String familyName;
+  private @Nullable String familyName;
   @JsonProperty("affiliation")
-  private List<DataCiteAffiliation> affiliations;
+  private @Nullable List<DataCiteAffiliation> affiliations;
   @JsonProperty("contributorType")
-  private String contributorType;
+  private @Nullable String contributorType;
   @JsonProperty("nameIdentifiers")
-  private List<DataCiteNameIdentifier> nameIdentifiers;
+  private @Nullable List<DataCiteNameIdentifier> nameIdentifiers;
 
-  public String getName() {
+  public @Nullable String getName() {
     return name;
   }
 
-  public void setName(String name) {
+  public void setName(@Nullable String name) {
     this.name = name;
   }
 
-  public String getNameType() {
+  public @Nullable String getNameType() {
     return nameType;
   }
 
-  public void setNameType(String nameType) {
+  public void setNameType(@Nullable String nameType) {
     this.nameType = nameType;
   }
 
-  public String getGivenName() {
+  public @Nullable String getGivenName() {
     return givenName;
   }
 
-  public void setGivenName(String givenName) {
+  public void setGivenName(@Nullable String givenName) {
     this.givenName = givenName;
   }
 
-  public String getFamilyName() {
+  public @Nullable String getFamilyName() {
     return familyName;
   }
 
-  public void setFamilyName(String familyName) {
+  public void setFamilyName(@Nullable String familyName) {
     this.familyName = familyName;
   }
 
-  public List<DataCiteAffiliation> getAffiliations() {
+  public @Nullable List<DataCiteAffiliation> getAffiliations() {
     return affiliations;
   }
 
-  public void setAffiliations(List<DataCiteAffiliation> affiliations) {
+  public void setAffiliations(@Nullable List<DataCiteAffiliation> affiliations) {
     this.affiliations = affiliations;
   }
 
-  public String getContributorType() {
+  public @Nullable String getContributorType() {
     return contributorType;
   }
 
-  public void setContributorType(String contributorType) {
+  public void setContributorType(@Nullable String contributorType) {
     this.contributorType = contributorType;
   }
 
-  public List<DataCiteNameIdentifier> getNameIdentifiers() {
+  public @Nullable List<DataCiteNameIdentifier> getNameIdentifiers() {
     return nameIdentifiers;
   }
 
-  public void setNameIdentifiers(List<DataCiteNameIdentifier> nameIdentifiers) {
+  public void setNameIdentifiers(@Nullable List<DataCiteNameIdentifier> nameIdentifiers) {
     this.nameIdentifiers = nameIdentifiers;
   }
 }

@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.ws.rs.core.MediaType;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.constant.HttpConstants;
 import org.metadatacenter.exception.CedarProcessingException;
@@ -133,10 +134,6 @@ public class RridAuthority implements ExternalAuthority {
   }
 
   /**
-   * The Elasticsearch query SciCrunch is asked, which scores an exact name far above a prefix and
-   * a prefix above a substring.
-   */
-  /**
    * The terms, out of the total Elasticsearch reported. It reports one either as a number or, past
    * its tracking limit, as a value with a relation that says whether the value is exact.
    */
@@ -148,6 +145,10 @@ public class RridAuthority implements ExternalAuthority {
     return AuthoritySearchAnswer.of(results, total.asLong(0));
   }
 
+  /**
+   * The Elasticsearch query SciCrunch is asked, which scores an exact name far above a prefix and
+   * a prefix above a substring.
+   */
   private static String elasticQuery(String q, int from, int size) {
     ObjectNode root = JsonMapper.STRICT_MAPPER.createObjectNode();
     root.put("from", from);
@@ -196,7 +197,7 @@ public class RridAuthority implements ExternalAuthority {
    * Prefer SciCrunch's RRID, retaining the qualified identifiers older records supplied.
    * A bare local number without a CURIE cannot safely be turned into an RRID.
    */
-  private static String canonicalRrid(JsonNode source) {
+  private static @Nullable String canonicalRrid(JsonNode source) {
     for (JsonNode node : new JsonNode[] {source.path("rrid").path("curie"),
         source.path("item").path("curie"), source.path("item").path("identifier")}) {
       if (!node.isTextual()) continue;

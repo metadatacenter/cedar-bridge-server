@@ -2,37 +2,38 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteDescription {
   @JsonProperty("lang")
-  private String lang;
+  private @Nullable String lang;
   @JsonProperty("description")
-  private String description;
+  private @Nullable String description;
   @JsonProperty("descriptionType")
-  private String descriptionType;
+  private @Nullable String descriptionType;
 
-  public String getLang() {
+  public @Nullable String getLang() {
     return lang;
   }
 
-  public void setLang(String lang) {
+  public void setLang(@Nullable String lang) {
     this.lang = lang;
   }
 
-  public String getDescription() {
+  public @Nullable String getDescription() {
     return description;
   }
 
-  public void setDescription(String description) {
+  public void setDescription(@Nullable String description) {
     this.description = description;
   }
 
-  public String getDescriptionType() {
+  public @Nullable String getDescriptionType() {
     return descriptionType;
   }
 
-  public void setDescriptionType(String descriptionType) {
+  public void setDescriptionType(@Nullable String descriptionType) {
     this.descriptionType = descriptionType;
   }
 }

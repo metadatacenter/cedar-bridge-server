@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.bridge.resource.datacite;
 
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.cedar.bridge.resource.datacite.form.Attributes;
 import org.metadatacenter.cedar.bridge.resource.datacite.form.DataCiteAffiliation;
 import org.metadatacenter.cedar.bridge.resource.datacite.form.DataCiteAlternateIdentifier;
@@ -68,7 +69,7 @@ public final class DataCiteMapping {
   /** Reads the content of one field from a DataCite object. */
   @FunctionalInterface
   public interface Reader<T> {
-    String read(T dataCite, Context context);
+    @Nullable String read(T dataCite, Context context);
   }
 
   /**
@@ -77,14 +78,14 @@ public final class DataCiteMapping {
    */
   @FunctionalInterface
   public interface Writer<T> {
-    void write(T dataCite, String content, Context context) throws DataCiteInstanceValidationException;
+    void write(T dataCite, @Nullable String content, Context context) throws DataCiteInstanceValidationException;
   }
 
   /**
    * A field that holds one value. When {@code requiredAs} is present, an instance that leaves the
    * field blank is refused, and the refusal identifies the field by that phrase.
    */
-  public record Value<T>(String field, Part part, Reader<T> reader, Writer<T> writer, String requiredAs)
+  public record Value<T>(String field, Part part, Reader<T> reader, Writer<T> writer, @Nullable String requiredAs)
       implements Entry<T> {
     Value<T> required(String phrase) {
       return new Value<>(field, part, reader, writer, phrase);
@@ -105,7 +106,7 @@ public final class DataCiteMapping {
    * say, and is left out without being checked for the qualifiers it requires.
    */
   public record Elements<T, C>(String field, Function<T, List<C>> get, BiConsumer<T, List<C>> set,
-                               Supplier<C> create, List<Entry<C>> children, String requiredAs,
+                               Supplier<C> create, List<Entry<C>> children, @Nullable String requiredAs,
                                Set<String> valuedBy) implements Entry<T> {
     Elements<T, C> required(String phrase) {
       return new Elements<>(field, get, set, create, children, phrase, valuedBy);
@@ -126,9 +127,10 @@ public final class DataCiteMapping {
    * deployment registers under. The conversion to DataCite also needs the landing page and the
    * resource type of the artifact the DOI is for, and collects the problems it finds.
    */
-  public record Context(String prefix, String landingPage, String resourceType, Problems problems) {
+  public record Context(String prefix, @Nullable String landingPage, @Nullable String resourceType,
+                        Problems problems) {
     static Context forInstance(String prefix) {
-      return new Context(prefix, null, null, null);
+      return new Context(prefix, null, null, new Problems());
     }
   }
 
@@ -378,7 +380,7 @@ public final class DataCiteMapping {
 
   // The rules that do more than copy a value
 
-  private static void writePrefix(Attributes attributes, String prefix, Context context)
+  private static void writePrefix(Attributes attributes, @Nullable String prefix, Context context)
       throws DataCiteInstanceValidationException {
     if (prefix == null) {
       throw new DataCiteInstanceValidationException(
@@ -391,7 +393,7 @@ public final class DataCiteMapping {
     attributes.setPrefix(prefix);
   }
 
-  private static void writePublicationYear(Attributes attributes, String date, Context context)
+  private static void writePublicationYear(Attributes attributes, @Nullable String date, Context context)
       throws DataCiteInstanceValidationException {
     if (date == null || date.isEmpty()) {
       return;
@@ -405,19 +407,19 @@ public final class DataCiteMapping {
   }
 
   /** The date the template holds for a year DataCite holds. DataCite's attributes give 0 for no year. */
-  private static String firstOfJanuary(Integer year) {
+  private static @Nullable String firstOfJanuary(@Nullable Integer year) {
     return year == null || year == 0 ? null : String.format(Locale.ROOT, "%04d-01-01", year);
   }
 
-  private static Integer yearOf(String date) {
+  private static @Nullable Integer yearOf(@Nullable String date) {
     return date == null || date.isEmpty() ? null : Integer.parseInt(date.substring(0, 4));
   }
 
-  private static String resourceType(DataCiteType types) {
+  private static @Nullable String resourceType(@Nullable DataCiteType types) {
     return types == null ? null : types.getResourceType();
   }
 
-  private static DataCiteType types(String resourceType) {
+  private static DataCiteType types(@Nullable String resourceType) {
     DataCiteType types = new DataCiteType();
     types.setResourceTypeGeneral(RESOURCE_TYPE_GENERAL);
     types.setResourceType(resourceType);
@@ -425,10 +427,12 @@ public final class DataCiteMapping {
   }
 
   private static DataCiteRelatedItemIdentifier identifier(DataCiteRelatedItem item) {
-    if (item.getRelatedItemIdentifier() == null) {
-      item.setRelatedItemIdentifier(new DataCiteRelatedItemIdentifier());
+    DataCiteRelatedItemIdentifier identifier = item.getRelatedItemIdentifier();
+    if (identifier == null) {
+      identifier = new DataCiteRelatedItemIdentifier();
+      item.setRelatedItemIdentifier(identifier);
     }
-    return item.getRelatedItemIdentifier();
+    return identifier;
   }
 
   private static <T> Value<T> longitude(String field, String name, Function<T, Float> get,

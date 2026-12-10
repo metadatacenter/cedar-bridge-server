@@ -268,6 +268,10 @@ public class DataCiteResource extends CedarMicroserviceResource {
     public String state;
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = InstanceArtifactDocument.class)
     public JsonNode metadata;
+
+    @SuppressWarnings("NullAway.Init")
+    public DoiCreateRequest() {
+    }
   }
 
   private static final String UNAUTHORIZED = "The request carries no valid credentials";

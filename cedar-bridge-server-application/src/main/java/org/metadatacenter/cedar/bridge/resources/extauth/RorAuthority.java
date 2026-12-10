@@ -1,6 +1,7 @@
 package org.metadatacenter.cedar.bridge.resources.extauth;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.exception.CedarException;
 import org.metadatacenter.util.http.UrlUtil;
@@ -100,7 +101,7 @@ public class RorAuthority implements ExternalAuthority {
    * one to show is the one typed {@code ror_display}. The first name of any type is the fallback,
    * so a record without the type is still named rather than dropped.
    */
-  private static String bestName(JsonNode node) {
+  private static @Nullable String bestName(JsonNode node) {
     JsonNode namesNode = node.get("names");
     if (namesNode == null || !namesNode.isArray()) {
       return null;
@@ -160,7 +161,7 @@ public class RorAuthority implements ExternalAuthority {
     return errors;
   }
 
-  private static String buildDetails(JsonNode item) {
+  private static @Nullable String buildDetails(JsonNode item) {
     StringBuilder sb = new StringBuilder();
 
     JsonNode typesNode = item.get("types");
@@ -199,7 +200,7 @@ public class RorAuthority implements ExternalAuthority {
     return sb.length() > 0 ? sb.toString() : null;
   }
 
-  private static String textOrNull(JsonNode node, String field) {
+  private static @Nullable String textOrNull(JsonNode node, String field) {
     JsonNode value = node.get(field);
     return (value != null && value.isTextual()) ? value.textValue() : null;
   }

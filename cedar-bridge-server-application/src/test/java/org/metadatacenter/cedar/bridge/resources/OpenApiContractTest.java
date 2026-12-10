@@ -19,8 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The DOI and external-authority routes document every answer they give, each refusal in the shared
  * error body. A refusal DataCite makes carries DataCite's errors, a refusal another registry makes
- * carries the authority's answer, and the document says where. The external-authority routes take no
- * credentials and answer a registry's 401 as a 502, so neither documents a 401.
+ * carries the authority's answer, and the document says where. The external-authority search and
+ * lookup routes take no credentials and answer a registry's 401 as a 502, so neither documents a
+ * 401.
  */
 class OpenApiContractTest {
 

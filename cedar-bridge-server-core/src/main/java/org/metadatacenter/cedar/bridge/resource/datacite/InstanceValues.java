@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.bridge.resource.datacite;
 
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.artifacts.model.core.ElementInstanceArtifact;
 import org.metadatacenter.artifacts.model.core.FieldInstanceArtifact;
 import org.metadatacenter.artifacts.model.core.ParentInstanceArtifact;
@@ -29,7 +30,7 @@ public final class InstanceValues {
   }
 
   /** The content of a field value in the given part, or null where it has none. */
-  public static String content(FieldInstanceArtifact field, Part part) {
+  public static @Nullable String content(@Nullable FieldInstanceArtifact field, Part part) {
     if (field == null) {
       return null;
     }
@@ -41,18 +42,18 @@ public final class InstanceValues {
     return content.orElse(null);
   }
 
-  public static boolean isBlank(String content) {
+  public static boolean isBlank(@Nullable String content) {
     return content == null || content.isBlank();
   }
 
-  public static boolean isBlank(FieldInstanceArtifact field) {
+  public static boolean isBlank(@Nullable FieldInstanceArtifact field) {
     return field == null
         || isBlank(field.jsonLdValue().orElse(null))
         && isBlank(field.jsonLdIdIri().orElse(null))
         && isBlank(field.label().orElse(null));
   }
 
-  public static boolean isBlank(ParentInstanceArtifact parent) {
+  public static boolean isBlank(@Nullable ParentInstanceArtifact parent) {
     return parent == null
         || parent.singleInstanceFieldInstances().values().stream().allMatch(InstanceValues::isBlank)
         && parent.multiInstanceFieldInstances().values().stream().flatMap(List::stream)

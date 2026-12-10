@@ -107,6 +107,7 @@ abstract class AbstractDoiWorkflowTest {
     when(context.getAuthorizationHeader()).thenReturn("Bearer incoming-token");
     when(context.getGlobalRequestIdHeader()).thenReturn("doi-request-identity");
     when(context.getCedarUser().getId()).thenReturn(USER_ID);
+    when(context.requireCedarUser()).thenCallRealMethod();
 
     dataServices = mock(CedarDataServices.class);
     ResourcePermissionServiceSession permissionSession = mock(ResourcePermissionServiceSession.class);

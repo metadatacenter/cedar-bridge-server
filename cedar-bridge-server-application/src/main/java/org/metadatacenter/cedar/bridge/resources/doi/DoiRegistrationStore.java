@@ -1,5 +1,7 @@
 package org.metadatacenter.cedar.bridge.resources.doi;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Optional;
 
 /**
@@ -31,7 +33,8 @@ public interface DoiRegistrationStore {
    * @return the record as it now stands
    * @throws IllegalStateException when no record for the artifact holds this DOI
    */
-  DoiRegistration advance(String sourceArtifactId, String doi, DoiRegistrationState state, String dataCiteResponse);
+  DoiRegistration advance(String sourceArtifactId, String doi, DoiRegistrationState state,
+                          @Nullable String dataCiteResponse);
 
   /**
    * Records that DataCite does not hold this DOI for the artifact, and reserves {@code replacement} in

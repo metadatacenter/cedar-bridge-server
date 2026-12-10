@@ -1,6 +1,7 @@
 package org.metadatacenter.cedar.bridge.resources.doi;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.bridge.CedarDataServices;
 import org.metadatacenter.cedar.bridge.resource.datacite.DataciteConstants;
 import org.metadatacenter.error.CedarErrorKey;
@@ -34,7 +35,7 @@ public final class DoiEligibility {
   }
 
   /** The refusal for an artifact that cannot have a DOI, or null for one that can. */
-  public Response refusal(CedarRequestContext context, CedarResourceType sourceArtifactType,
+  public @Nullable Response refusal(CedarRequestContext context, CedarResourceType sourceArtifactType,
                           CedarArtifactId sourceArtifactId, JsonNode sourceArtifactJson) throws CedarException {
     ResourcePermissionServiceSession permissionSession = dataServices.getResourcePermissionServiceSession(context);
     if (!permissionSession.userHasCapability(sourceArtifactId, ResourceCapability.UPDATE_RESOURCE)) {

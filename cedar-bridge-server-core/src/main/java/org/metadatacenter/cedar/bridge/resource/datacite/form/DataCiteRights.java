@@ -2,57 +2,58 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteRights {
   @JsonProperty("rights")
-  private String rights;
+  private @Nullable String rights;
   @JsonProperty("rightsUri")
-  private String rightsUri;
+  private @Nullable String rightsUri;
   @JsonProperty("schemeUri")
-  private String schemeUri;
+  private @Nullable String schemeUri;
   @JsonProperty("rightsIdentifier")
-  private String rightsIdentifier;
+  private @Nullable String rightsIdentifier;
   @JsonProperty("rightsIdentifierScheme")
-  private String rightsIdentifierScheme;
+  private @Nullable String rightsIdentifierScheme;
 
-  public String getRights() {
+  public @Nullable String getRights() {
     return rights;
   }
 
-  public void setRights(String rights) {
+  public void setRights(@Nullable String rights) {
     this.rights = rights;
   }
 
-  public String getRightsUri() {
+  public @Nullable String getRightsUri() {
     return rightsUri;
   }
 
-  public void setRightsUri(String rightsUri) {
+  public void setRightsUri(@Nullable String rightsUri) {
     this.rightsUri = rightsUri;
   }
 
-  public String getSchemeUri() {
+  public @Nullable String getSchemeUri() {
     return schemeUri;
   }
 
-  public void setSchemeUri(String schemeUri) {
+  public void setSchemeUri(@Nullable String schemeUri) {
     this.schemeUri = schemeUri;
   }
 
-  public String getRightsIdentifier() {
+  public @Nullable String getRightsIdentifier() {
     return rightsIdentifier;
   }
 
-  public void setRightsIdentifier(String rightsIdentifier) {
+  public void setRightsIdentifier(@Nullable String rightsIdentifier) {
     this.rightsIdentifier = rightsIdentifier;
   }
 
-  public String getRightsIdentifierScheme() {
+  public @Nullable String getRightsIdentifierScheme() {
     return rightsIdentifierScheme;
   }
 
-  public void setRightsIdentifierScheme(String rightsIdentifierScheme) {
+  public void setRightsIdentifierScheme(@Nullable String rightsIdentifierScheme) {
     this.rightsIdentifierScheme = rightsIdentifierScheme;
   }
 }

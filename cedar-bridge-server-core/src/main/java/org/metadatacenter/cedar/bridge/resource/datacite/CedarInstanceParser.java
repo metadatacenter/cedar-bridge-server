@@ -46,7 +46,7 @@ public final class CedarInstanceParser {
   public static void parseCedarInstance(TemplateInstanceArtifact instance, DataCiteSchema dataCiteSchema,
                                         String sourceArtifactId, String state, CedarConfig cedarConfig)
       throws DataCiteInstanceValidationException {
-    String resourceType = CedarFQResourceId.build(sourceArtifactId).getType().getValue();
+    String resourceType = GenerateOpenViewUrl.resourceIdOf(sourceArtifactId).getType().getValue();
     Context context = new Context(cedarConfig.getBridgeConfig().getDataCite().getPrefix(),
         GenerateOpenViewUrl.getOpenViewUrl(sourceArtifactId, cedarConfig),
         resourceType.substring(0, 1).toUpperCase(Locale.ROOT) + resourceType.substring(1), new Problems());
@@ -138,7 +138,7 @@ public final class CedarInstanceParser {
   private static <T, C> boolean fillElement(ParentInstanceArtifact instance, Element<T, C> element, T target,
                                             Context context) throws DataCiteInstanceValidationException {
     ElementInstanceArtifact entry = instance.singleInstanceElementInstances().get(element.field());
-    if (InstanceValues.isBlank(entry)) {
+    if (entry == null || InstanceValues.isBlank(entry)) {
       return false;
     }
     C item = element.create().get();

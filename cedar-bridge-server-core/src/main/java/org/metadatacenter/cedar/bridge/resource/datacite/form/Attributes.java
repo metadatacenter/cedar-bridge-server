@@ -1,6 +1,7 @@
 package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -11,109 +12,109 @@ import java.util.List;
  */
 public class Attributes {
   @JsonProperty("prefix")
-  private String prefix;
+  private @Nullable String prefix;
   @JsonProperty("event")
-  private String event;
+  private @Nullable String event;
   @JsonProperty("url")
-  private String url;
+  private @Nullable String url;
   @JsonProperty("schemaVersion")
-  private String schemaVersion;
+  private @Nullable String schemaVersion;
   @JsonProperty("creators")
-  private List<DataCiteCreator> creators;
+  private @Nullable List<DataCiteCreator> creators;
   @JsonProperty("titles")
-  private List<DataCiteTitle> titles;
+  private @Nullable List<DataCiteTitle> titles;
   @JsonProperty("publisher")
-  private String publisher;
+  private @Nullable String publisher;
   @JsonProperty("publicationYear")
   private int publicationYear;
   @JsonProperty("subjects")
-  private List<DataCiteSubject> subjects;
+  private @Nullable List<DataCiteSubject> subjects;
   @JsonProperty("contributors")
-  private List<DataCiteContributor> contributors;
+  private @Nullable List<DataCiteContributor> contributors;
   @JsonProperty("dates")
-  private List<DataCiteDate> dates;
+  private @Nullable List<DataCiteDate> dates;
   @JsonProperty("alternateIdentifiers")
-  private List<DataCiteAlternateIdentifier> alternateIdentifiers;
+  private @Nullable List<DataCiteAlternateIdentifier> alternateIdentifiers;
   @JsonProperty("language")
-  private String language;
+  private @Nullable String language;
   @JsonProperty("types")
-  private DataCiteType types;
+  private @Nullable DataCiteType types;
   @JsonProperty("relatedIdentifiers")
-  private List<DataCiteRelatedIdentifier> relatedIdentifiers;
+  private @Nullable List<DataCiteRelatedIdentifier> relatedIdentifiers;
   @JsonProperty("sizes")
-  private List<String> sizes;
+  private @Nullable List<String> sizes;
   @JsonProperty("formats")
-  private List<String> formats;
+  private @Nullable List<String> formats;
   @JsonProperty("version")
-  private String version;
+  private @Nullable String version;
   @JsonProperty("rightsList")
-  private List<DataCiteRights> rightsList;
+  private @Nullable List<DataCiteRights> rightsList;
   @JsonProperty("descriptions")
-  private List<DataCiteDescription> descriptions;
+  private @Nullable List<DataCiteDescription> descriptions;
   @JsonProperty("geoLocations")
-  private List<DataCiteGeoLocation> geoLocations;
+  private @Nullable List<DataCiteGeoLocation> geoLocations;
   @JsonProperty("fundingReferences")
-  private List<DataCiteFundingReference> fundingReferences;
+  private @Nullable List<DataCiteFundingReference> fundingReferences;
   @JsonProperty("relatedItems")
-  private List<DataCiteRelatedItem> relatedItems;
+  private @Nullable List<DataCiteRelatedItem> relatedItems;
 
   public Attributes() {
   }
 
-  public String getPrefix() {
+  public @Nullable String getPrefix() {
     return prefix;
   }
 
-  public void setPrefix(String prefix) {
+  public void setPrefix(@Nullable String prefix) {
     this.prefix = prefix;
   }
 
-  public String getEvent() {
+  public @Nullable String getEvent() {
     return event;
   }
 
-  public void setEvent(String event) {
+  public void setEvent(@Nullable String event) {
     this.event = event;
   }
 
-  public String getUrl() {
+  public @Nullable String getUrl() {
     return url;
   }
 
-  public void setUrl(String url) {
+  public void setUrl(@Nullable String url) {
     this.url = url;
   }
 
-  public String getSchemaVersion() {
+  public @Nullable String getSchemaVersion() {
     return schemaVersion;
   }
 
-  public void setSchemaVersion(String schemaVersion) {
+  public void setSchemaVersion(@Nullable String schemaVersion) {
     this.schemaVersion = schemaVersion;
   }
 
-  public List<DataCiteCreator> getCreators() {
+  public @Nullable List<DataCiteCreator> getCreators() {
     return creators;
   }
 
-  public void setCreators(List<DataCiteCreator> creators) {
+  public void setCreators(@Nullable List<DataCiteCreator> creators) {
     this.creators = creators;
   }
 
-  public List<DataCiteTitle> getTitles() {
+  public @Nullable List<DataCiteTitle> getTitles() {
     return titles;
   }
 
-  public void setTitles(List<DataCiteTitle> titles) {
+  public void setTitles(@Nullable List<DataCiteTitle> titles) {
     this.titles = titles;
   }
 
 
-  public String getPublisher() {
+  public @Nullable String getPublisher() {
     return publisher;
   }
 
-  public void setPublisher(String publisher) {
+  public void setPublisher(@Nullable String publisher) {
     this.publisher = publisher;
   }
 
@@ -125,123 +126,123 @@ public class Attributes {
     this.publicationYear = publicationYear;
   }
 
-  public List<DataCiteSubject> getSubjects() {
+  public @Nullable List<DataCiteSubject> getSubjects() {
     return subjects;
   }
 
-  public void setSubjects(List<DataCiteSubject> subjects) {
+  public void setSubjects(@Nullable List<DataCiteSubject> subjects) {
     this.subjects = subjects;
   }
 
-  public List<DataCiteContributor> getContributors() {
+  public @Nullable List<DataCiteContributor> getContributors() {
     return contributors;
   }
 
-  public void setContributors(List<DataCiteContributor> contributors) {
+  public void setContributors(@Nullable List<DataCiteContributor> contributors) {
     this.contributors = contributors;
   }
 
-  public List<DataCiteDate> getDates() {
+  public @Nullable List<DataCiteDate> getDates() {
     return dates;
   }
 
-  public void setDates(List<DataCiteDate> dates) {
+  public void setDates(@Nullable List<DataCiteDate> dates) {
     this.dates = dates;
   }
 
-  public List<DataCiteAlternateIdentifier> getAlternateIdentifiers() {
+  public @Nullable List<DataCiteAlternateIdentifier> getAlternateIdentifiers() {
     return alternateIdentifiers;
   }
 
-  public void setAlternateIdentifiers(List<DataCiteAlternateIdentifier> alternateIdentifiers) {
+  public void setAlternateIdentifiers(@Nullable List<DataCiteAlternateIdentifier> alternateIdentifiers) {
     this.alternateIdentifiers = alternateIdentifiers;
   }
 
-  public String getLanguage() {
+  public @Nullable String getLanguage() {
     return language;
   }
 
-  public void setLanguage(String language) {
+  public void setLanguage(@Nullable String language) {
     this.language = language;
   }
 
-  public DataCiteType getTypes() {
+  public @Nullable DataCiteType getTypes() {
     return types;
   }
 
-  public void setTypes(DataCiteType types) {
+  public void setTypes(@Nullable DataCiteType types) {
     this.types = types;
   }
 
-  public List<DataCiteRelatedIdentifier> getRelatedIdentifiers() {
+  public @Nullable List<DataCiteRelatedIdentifier> getRelatedIdentifiers() {
     return relatedIdentifiers;
   }
 
-  public void setRelatedIdentifiers(List<DataCiteRelatedIdentifier> relatedIdentifiers) {
+  public void setRelatedIdentifiers(@Nullable List<DataCiteRelatedIdentifier> relatedIdentifiers) {
     this.relatedIdentifiers = relatedIdentifiers;
   }
 
-  public List<String> getSizes() {
+  public @Nullable List<String> getSizes() {
     return sizes;
   }
 
-  public void setSizes(List<String> sizes) {
+  public void setSizes(@Nullable List<String> sizes) {
     this.sizes = sizes;
   }
 
-  public List<String> getFormats() {
+  public @Nullable List<String> getFormats() {
     return formats;
   }
 
-  public void setFormats(List<String> formats) {
+  public void setFormats(@Nullable List<String> formats) {
     this.formats = formats;
   }
 
-  public String getVersion() {
+  public @Nullable String getVersion() {
     return version;
   }
 
-  public void setVersion(String version) {
+  public void setVersion(@Nullable String version) {
     this.version = version;
   }
 
-  public List<DataCiteRights> getRightsList() {
+  public @Nullable List<DataCiteRights> getRightsList() {
     return rightsList;
   }
 
-  public void setRightsList(List<DataCiteRights> rightsList) {
+  public void setRightsList(@Nullable List<DataCiteRights> rightsList) {
     this.rightsList = rightsList;
   }
 
-  public List<DataCiteDescription> getDescriptions() {
+  public @Nullable List<DataCiteDescription> getDescriptions() {
     return descriptions;
   }
 
-  public void setDescriptions(List<DataCiteDescription> descriptions) {
+  public void setDescriptions(@Nullable List<DataCiteDescription> descriptions) {
     this.descriptions = descriptions;
   }
 
-  public List<DataCiteGeoLocation> getGeoLocations() {
+  public @Nullable List<DataCiteGeoLocation> getGeoLocations() {
     return geoLocations;
   }
 
-  public void setGeoLocations(List<DataCiteGeoLocation> geoLocations) {
+  public void setGeoLocations(@Nullable List<DataCiteGeoLocation> geoLocations) {
     this.geoLocations = geoLocations;
   }
 
-  public List<DataCiteFundingReference> getFundingReferences() {
+  public @Nullable List<DataCiteFundingReference> getFundingReferences() {
     return fundingReferences;
   }
 
-  public void setFundingReferences(List<DataCiteFundingReference> fundingReferences) {
+  public void setFundingReferences(@Nullable List<DataCiteFundingReference> fundingReferences) {
     this.fundingReferences = fundingReferences;
   }
 
-  public List<DataCiteRelatedItem> getRelatedItems() {
+  public @Nullable List<DataCiteRelatedItem> getRelatedItems() {
     return relatedItems;
   }
 
-  public void setRelatedItems(List<DataCiteRelatedItem> relatedItems) {
+  public void setRelatedItems(@Nullable List<DataCiteRelatedItem> relatedItems) {
     this.relatedItems = relatedItems;
   }
 }

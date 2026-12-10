@@ -2,47 +2,48 @@ package org.metadatacenter.cedar.bridge.resource.datacite.form;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DataCiteAffiliation {
   @JsonProperty("name")
-  private String name;
+  private @Nullable String name;
   @JsonProperty("affiliationIdentifier")
-  private String affiliationIdentifier;
+  private @Nullable String affiliationIdentifier;
   @JsonProperty("affiliationIdentifierScheme")
-  private String affiliationIdentifierScheme;
+  private @Nullable String affiliationIdentifierScheme;
   @JsonProperty("schemeUri")
-  private String affiliationSchemeURI;
+  private @Nullable String affiliationSchemeURI;
 
-  public String getName() {
+  public @Nullable String getName() {
     return name;
   }
 
-  public void setName(String name) {
+  public void setName(@Nullable String name) {
     this.name = name;
   }
 
-  public String getAffiliationIdentifier() {
+  public @Nullable String getAffiliationIdentifier() {
     return affiliationIdentifier;
   }
 
-  public void setAffiliationIdentifier(String affiliationIdentifier) {
+  public void setAffiliationIdentifier(@Nullable String affiliationIdentifier) {
     this.affiliationIdentifier = affiliationIdentifier;
   }
 
-  public String getAffiliationIdentifierScheme() {
+  public @Nullable String getAffiliationIdentifierScheme() {
     return affiliationIdentifierScheme;
   }
 
-  public void setAffiliationIdentifierScheme(String affiliationIdentifierScheme) {
+  public void setAffiliationIdentifierScheme(@Nullable String affiliationIdentifierScheme) {
     this.affiliationIdentifierScheme = affiliationIdentifierScheme;
   }
 
-  public String getAffiliationSchemeURI() {
+  public @Nullable String getAffiliationSchemeURI() {
     return affiliationSchemeURI;
   }
 
-  public void setAffiliationSchemeURI(String affiliationSchemeURI) {
+  public void setAffiliationSchemeURI(@Nullable String affiliationSchemeURI) {
     this.affiliationSchemeURI = affiliationSchemeURI;
   }
 }

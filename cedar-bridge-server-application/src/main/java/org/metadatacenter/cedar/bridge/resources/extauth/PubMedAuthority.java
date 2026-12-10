@@ -2,6 +2,7 @@ package org.metadatacenter.cedar.bridge.resources.extauth;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.ws.rs.core.MediaType;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.constant.HttpConstants;
 import org.metadatacenter.exception.CedarProcessingException;
@@ -240,7 +241,7 @@ public class PubMedAuthority implements ExternalAuthority {
     return eutilsBase + ESUMMARY + "&id=" + url(ids) + ncbiOptionalParams();
   }
 
-  private static String buildDetails(String title, String journal, String pubdate, String pmid) {
+  private static String buildDetails(String title, @Nullable String journal, @Nullable String pubdate, String pmid) {
     // The journal follows "an article in" rather than sitting inside "a … article". Which article a
     // journal's name takes cannot be told from its spelling, as "a European …" and "an Annals …" show.
     String describedJournal =
@@ -254,7 +255,7 @@ public class PubMedAuthority implements ExternalAuthority {
    * after a {@code PMID:} or {@code pubmed:} prefix, or in a PubMed URL. Anything else was stripped to
    * its digits, so a DOI was looked up as whatever publication its digits happened to name.
    */
-  private static String extractPmid(String any) {
+  private static @Nullable String extractPmid(@Nullable String any) {
     if (any == null || any.isBlank()) {
       return null;
     }
@@ -298,7 +299,7 @@ public class PubMedAuthority implements ExternalAuthority {
     return URLEncoder.encode(s, StandardCharsets.UTF_8);
   }
 
-  private static String asTextOrNull(JsonNode node, String field) {
+  private static @Nullable String asTextOrNull(JsonNode node, String field) {
     JsonNode value = node.path(field);
     return (value.isMissingNode() || value.isNull()) ? null : value.asText(null);
   }

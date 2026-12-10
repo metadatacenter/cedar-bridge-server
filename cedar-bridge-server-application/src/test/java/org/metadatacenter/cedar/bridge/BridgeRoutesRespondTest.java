@@ -84,7 +84,7 @@ public class BridgeRoutesRespondTest {
   /**
    * Resource classes that answer a caller holding no credential, by decision.
    *
-   * <p>{@link ExternalAuthorityResource} resolves no user on either route. That is deliberate: the
+   * <p>{@link ExternalAuthorityResource} resolves no user on any of its routes. That is deliberate: the
    * registries behind it are public and third-party deployments of the embeddable editor reach it
    * without a CEDAR session, which is also why the seven classes it replaced were open.
    *

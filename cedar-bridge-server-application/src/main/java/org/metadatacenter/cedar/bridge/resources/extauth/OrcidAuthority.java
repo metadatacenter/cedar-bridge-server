@@ -3,6 +3,7 @@ package org.metadatacenter.cedar.bridge.resources.extauth;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.exception.CedarException;
 import org.metadatacenter.exception.CedarProcessingException;
@@ -27,7 +28,7 @@ import static org.metadatacenter.constant.HttpConstants.HTTP_HEADER_CONTENT_TYPE
 /**
  * Researchers, from ORCID.
  *
- * <p>The only authority CEDAR authenticates to. It holds a client-credentials token, refreshes it
+ * <p>The only authority CEDAR authenticates to with OAuth. It holds a client-credentials token, refreshes it
  * when it expires, and the two calls below carry it. It is also one of the two whose details
  * answer carries the registry's whole record, which the field that shows a researcher panel reads.
  */
@@ -62,9 +63,9 @@ public class OrcidAuthority implements ExternalAuthority {
   private final String clientSecret;
 
   private final ReentrantLock lock = new ReentrantLock();
-  private String accessToken;
+  private @Nullable String accessToken;
   private long expiryTime;
-  private String orcidIdPrefix;
+  private @Nullable String orcidIdPrefix;
 
   public OrcidAuthority(CedarConfig cedarConfig) {
     this(cedarConfig.getExternalAuthorities().getOrcid().getTokenPrefix(),
@@ -174,7 +175,7 @@ public class OrcidAuthority implements ExternalAuthority {
   }
 
   /** What to call a researcher a search returned, by {@link #researcherName}. */
-  private static String searchResultName(JsonNode item) {
+  private static @Nullable String searchResultName(JsonNode item) {
     return researcherName(text(item.path("credit-name")), text(item.path("given-names")),
         text(item.path("family-names")), text(item.path("other-name").path(0)));
   }
@@ -188,7 +189,8 @@ public class OrcidAuthority implements ExternalAuthority {
    * each in its own way: a search dropped anyone whose credit name was null and anyone with only a
    * given or only a family name, and a lookup failed on a family name that was null.
    */
-  private static String researcherName(String credit, String given, String family, String other) {
+  private static @Nullable String researcherName(@Nullable String credit, @Nullable String given,
+                                                @Nullable String family, @Nullable String other) {
     if (credit != null) {
       return credit;
     }
@@ -202,7 +204,7 @@ public class OrcidAuthority implements ExternalAuthority {
   }
 
   /** A name's text, or null when it is absent, null or blank. */
-  private static String text(JsonNode name) {
+  private static @Nullable String text(JsonNode name) {
     return name.isTextual() && !name.textValue().isBlank() ? name.textValue() : null;
   }
 
@@ -221,7 +223,7 @@ public class OrcidAuthority implements ExternalAuthority {
   }
 
   /** The same question as {@link #searchResultName}, of a full record, whose shape differs. */
-  private static String bestName(JsonNode root) {
+  private static @Nullable String bestName(JsonNode root) {
     JsonNode person = root.path("person");
     JsonNode name = person.path("name");
     return researcherName(text(name.path("credit-name").path("value")), text(name.path("given-names").path("value")),
@@ -229,7 +231,7 @@ public class OrcidAuthority implements ExternalAuthority {
         text(person.path("other-names").path("other-name").path(0).path("content")));
   }
 
-  private static String recordId(JsonNode root) {
+  private static @Nullable String recordId(JsonNode root) {
     JsonNode idWrapperNode = root.get("orcid-identifier");
     if (idWrapperNode != null && idWrapperNode.isObject()) {
       JsonNode idNode = idWrapperNode.get("uri");
@@ -311,10 +313,11 @@ public class OrcidAuthority implements ExternalAuthority {
     }
     lock.lock();
     try {
-      if (accessToken == null || System.currentTimeMillis() > expiryTime) {
-        refreshToken();
+      String current = accessToken;
+      if (current == null || System.currentTimeMillis() > expiryTime) {
+        current = refreshToken();
       }
-      return accessToken;
+      return current;
     } finally {
       lock.unlock();
     }
@@ -325,7 +328,7 @@ public class OrcidAuthority implements ExternalAuthority {
    * deployment's, so the caller can do nothing about them, and the status ORCID gave would tell it
    * otherwise. It was a 500.
    */
-  private void refreshToken() throws CedarProcessingException {
+  private String refreshToken() throws CedarProcessingException {
     Map<String, String> headers = new HashMap<>();
     headers.put(HTTP_HEADER_CONTENT_TYPE, CONTENT_TYPE_APPLICATION_X_WWW_FORM_URLENCODED);
     headers.put(HTTP_HEADER_ACCEPT, CONTENT_TYPE_APPLICATION_JSON);
@@ -347,7 +350,9 @@ public class OrcidAuthority implements ExternalAuthority {
     if (token == null || !token.isTextual() || expiresIn == null || !expiresIn.canConvertToLong()) {
       throw RegistryReply.unreadable(new IOException("ORCID's token answer carries no token"));
     }
-    accessToken = token.asText();
+    String fresh = token.asText();
+    accessToken = fresh;
     expiryTime = System.currentTimeMillis() + (expiresIn.asLong() * 1000);
+    return fresh;
   }
 }
