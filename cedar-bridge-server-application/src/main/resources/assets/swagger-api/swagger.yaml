@@ -28,7 +28,7 @@ info:
     ROR and NIH RePORTER cannot report an exact total, so their pages carry `countCapped` as true,
     `totalCount` is a lower bound, and there is no `last` link.
   title: CEDAR Bridge Server API
-  version: 3.0.5-SNAPSHOT
+  version: 3.0.5
 paths:
   /:
     get:
