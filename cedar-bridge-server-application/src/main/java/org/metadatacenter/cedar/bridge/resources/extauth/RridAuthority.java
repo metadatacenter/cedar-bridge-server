@@ -134,10 +134,6 @@ public class RridAuthority implements ExternalAuthority {
   }
 
   /**
-   * The Elasticsearch query SciCrunch is asked, which scores an exact name far above a prefix and
-   * a prefix above a substring.
-   */
-  /**
    * The terms, out of the total Elasticsearch reported. It reports one either as a number or, past
    * its tracking limit, as a value with a relation that says whether the value is exact.
    */
@@ -149,6 +145,10 @@ public class RridAuthority implements ExternalAuthority {
     return AuthoritySearchAnswer.of(results, total.asLong(0));
   }
 
+  /**
+   * The Elasticsearch query SciCrunch is asked, which scores an exact name far above a prefix and
+   * a prefix above a substring.
+   */
   private static String elasticQuery(String q, int from, int size) {
     ObjectNode root = JsonMapper.STRICT_MAPPER.createObjectNode();
     root.put("from", from);

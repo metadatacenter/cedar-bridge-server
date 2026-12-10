@@ -24,15 +24,13 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Loads PFASSTRUCTV5 membership and minimal chemical details from the
- * new CTX Chemical API into an in-memory map keyed by DTXSID.
- *
- * This preserves your existing pattern:
+ * EPA CTX Chemical API into an in-memory map keyed by DTXSID:
  *  1) GET list -> array of DTXSIDs
  *  2) POST batch -> array of detail objects (mapped to Substance)
  *
  * Configure in CedarConfig:
  *   externalAuthorities.epaCompTox.apiPrefix = "https://comptox.epa.gov/ctx-api/"
- *   externalAuthorities.epaCompTox.apiKey    = "<YOUR_NEW_CTX_KEY>"
+ *   externalAuthorities.epaCompTox.apiKey    = "<CTX_API_KEY>"
  */
 public class SubstanceRegistry {
 
@@ -41,8 +39,6 @@ public class SubstanceRegistry {
   /** Returns JSON array of DTXSIDs for the PFAS structure list (V5). */
   private static final String PFASSTRUCT_URL_SUFFIX =
       "chemical/list/chemicals/search/by-listname/PFASSTRUCTV5";
-  // If your server expects query form instead of path segment, use:
-  // "chemical/list/chemicals/search/by-listname?list_name=PFASSTRUCTV5"
 
   /** Batch details by DTXSID (POST body: ["DTXSID...", ...]) */
   private static final String DTXSID_BATCH_LOOKUP_URL_SUFFIX =
@@ -61,8 +57,8 @@ public class SubstanceRegistry {
   private volatile boolean loaded = false;
 
   // Why the registry is in the state it is in. Written by SubstanceRegistryLoader,
-  // read by the health check (to describe the condition) and by the CompTox
-  // resource (to tell a caller when it is worth trying again).
+  // read by the health check (to describe the condition) and by PfasAuthority
+  // (to tell a caller when it is worth trying again).
   private volatile int failedAttempts = 0;
   private volatile @Nullable String lastError = null;
   private volatile long backoffMs = 0L;
@@ -167,7 +163,7 @@ public class SubstanceRegistry {
     }
 
     // The EPA CTX API owns these payloads and adds fields to them, so the reads take the tolerant
-    // policy. The batch payload written below is this service's own, and stays strict.
+    // policy.
     ObjectMapper mapper = JsonMapper.TOLERANT_MAPPER;
     String json = EntityUtils.toString(entity, CharEncoding.UTF_8);
     List<String> dtxsids =

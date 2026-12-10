@@ -39,9 +39,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The external-authority search answered in CEDAR's body paging envelope.
  *
- * <p>Two things are under test. The route: how it reads either kind of paging, what it hands an
- * authority, how it builds the envelope from whatever the authority knows about its total, and how
- * either route answers a refusal, which is in the shared error body rather than the envelope. And
+ * <p>Two things are under test. The route: how it reads limit/offset paging and refuses page-number
+ * parameters, what it hands an authority, how it builds the envelope from whatever the authority
+ * knows about its total, and how the search and lookup routes answer a refusal, which is in the
+ * shared error body rather than the envelope. And
  * the two authorities whose paging does the most work: DataCite, which pages by number and has to
  * serve an offset that falls inside a page, and ROR, which can be read only one upstream page deep.
  * Both read a registry stood up here, on a local port, rather than the real one.

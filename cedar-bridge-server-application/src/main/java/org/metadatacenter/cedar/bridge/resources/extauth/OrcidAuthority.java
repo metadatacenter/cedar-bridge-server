@@ -28,7 +28,7 @@ import static org.metadatacenter.constant.HttpConstants.HTTP_HEADER_CONTENT_TYPE
 /**
  * Researchers, from ORCID.
  *
- * <p>The only authority CEDAR authenticates to. It holds a client-credentials token, refreshes it
+ * <p>The only authority CEDAR authenticates to with OAuth. It holds a client-credentials token, refreshes it
  * when it expires, and the two calls below carry it. It is also one of the two whose details
  * answer carries the registry's whole record, which the field that shows a researcher panel reads.
  */

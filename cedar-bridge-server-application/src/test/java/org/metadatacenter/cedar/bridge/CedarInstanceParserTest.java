@@ -32,9 +32,8 @@ import static org.mockito.Mockito.when;
 /**
  * The CEDAR instance to DataCite conversion - the step that decides what a DOI actually says.
  * <p>
- * Nothing exercised it in a normal build: the only test that reached it goes through the live
- * DataCite API and is excluded by default. These run the conversion directly, so the mapping and
- * its refusals are checked without a network.
+ * Runs the conversion directly without HTTP or a network, so the mapping and its refusals are
+ * checked in isolation.
  * <p>
  * The refusals matter as much as the mapping. DataCite rejects an incomplete payload with an error
  * that surfaces to the user long after the fact, so the parser is meant to stop first, with a
@@ -72,7 +71,7 @@ class CedarInstanceParserTest {
     return DataCiteFixtures.instance(name, PREFIX);
   }
 
-  /** Converts an instance document as the create-doi route does, reading it into the model first. */
+  /** Converts an instance document as the DOI registration route does, reading it into the model first. */
   static DataCiteSchema convert(ObjectNode instance, String state) throws DataCiteInstanceValidationException {
     DataCiteSchema schema = new DataCiteSchema();
     CedarInstanceParser.parseCedarInstance(new JsonArtifactReader().readTemplateInstanceArtifact(instance), schema,

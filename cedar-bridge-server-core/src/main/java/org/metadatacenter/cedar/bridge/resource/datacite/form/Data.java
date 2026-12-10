@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import org.jspecify.annotations.Nullable;
 
 public class Data {
-  // To autogenerate the DOI, remove the "id" field
   @JsonProperty
   private @Nullable String id;
 

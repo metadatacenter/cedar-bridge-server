@@ -12,9 +12,11 @@ import com.codahale.metrics.health.HealthCheck;
  *   <li>CompTox is one of eight resources this server exposes. DataCite, DOI, NIH Grant, ORCID,
  *       PubMed, ROR and RRID are unaffected by it, so failing the whole server misreports seven
  *       working capabilities as broken.</li>
- *   <li>The degradation is not silent. {@link ExternalAuthorityCompToxResource} already answers
- *       every PFAS request with a 503 and a {@code Retry-After} while the registry is unloaded, so
- *       no caller is misled and there is nothing for a health check to guard against.</li>
+ *   <li>The degradation is not silent.
+ *       {@link org.metadatacenter.cedar.bridge.resources.extauth.ExternalAuthorityResource} already
+ *       answers every PFAS request with a 503 and a {@code Retry-After} while the registry is
+ *       unloaded, so no caller is misled and there is nothing for a health check to guard
+ *       against.</li>
  *   <li>{@link SubstanceRegistryLoader} retries forever. The failure condition therefore means "a
  *       third party is down and we will keep trying", which is a statement about EPA rather than
  *       about this instance, and no action taken here can clear it.</li>
