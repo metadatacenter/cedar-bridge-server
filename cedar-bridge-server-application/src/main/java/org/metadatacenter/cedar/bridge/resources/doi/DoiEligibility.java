@@ -37,6 +37,14 @@ public final class DoiEligibility {
   /** The refusal for an artifact that cannot have a DOI, or null for one that can. */
   public @Nullable Response refusal(CedarRequestContext context, CedarResourceType sourceArtifactType,
                           CedarArtifactId sourceArtifactId, JsonNode sourceArtifactJson) throws CedarException {
+    if (!sourceArtifactType.supportsDOI()) {
+      return CedarResponse
+          .badRequest()
+          .errorKey(CedarErrorKey.DOI_NOT_SUPPORTED_BY_RESOURCE_TYPE)
+          .message("A " + sourceArtifactType.getValue().toLowerCase(Locale.ROOT) + " does not support DOIs")
+          .parameter(DataciteConstants.RESOURCE_ID, sourceArtifactId)
+          .build();
+    }
     ResourcePermissionServiceSession permissionSession = dataServices.getResourcePermissionServiceSession(context);
     if (!permissionSession.userHasCapability(sourceArtifactId, ResourceCapability.UPDATE_RESOURCE)) {
       return CedarResponse

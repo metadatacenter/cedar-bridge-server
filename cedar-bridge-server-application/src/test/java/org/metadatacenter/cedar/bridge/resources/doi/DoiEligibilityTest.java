@@ -92,6 +92,18 @@ class DoiEligibilityTest {
     assertNull(response);
   }
 
+  @Test
+  void rejectsResourceTypesThatDoNotSupportDois() throws Exception {
+    var vcId = org.metadatacenter.id.CedarValueConstraintId.build(
+        "https://repo.metadatacenter.org/value-constraints/" + UUID.randomUUID());
+
+    Response response = eligibility.refusal(
+        context, CedarResourceType.VALUE_CONSTRAINT, vcId, publishedTemplate);
+
+    assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), response.getStatus());
+    verifyNoInteractions(permissionSession, folderSession);
+  }
+
   private void allowWriteAndReturnArtifact() throws Exception {
     when(permissionSession.userHasCapability(templateId, ResourceCapability.UPDATE_RESOURCE)).thenReturn(true);
     when(dataServices.getFolderServiceSession(context)).thenReturn(folderSession);
