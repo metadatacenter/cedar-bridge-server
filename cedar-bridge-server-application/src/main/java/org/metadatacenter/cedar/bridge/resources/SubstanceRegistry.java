@@ -17,10 +17,17 @@ import org.slf4j.LoggerFactory;
 
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Loads PFASSTRUCTV5 membership and minimal chemical details from the
@@ -31,6 +38,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * Configure in CedarConfig:
  *   externalAuthorities.epaCompTox.apiPrefix = "https://comptox.epa.gov/ctx-api/"
  *   externalAuthorities.epaCompTox.apiKey    = "<CTX_API_KEY>"
+ *
+ * <p>Given a cache file, the registry also stores each load and can serve the stored one until the
+ * EPA answers. A load must then be complete to be accepted, because it replaces the generation a
+ * later outage would fall back to. Without a cache file an incomplete load is served, with a warning.
  */
 public class SubstanceRegistry {
 
@@ -46,15 +57,23 @@ public class SubstanceRegistry {
 
   private static final int BATCH_SIZE = 1000;
 
+  private static final Pattern DTXSID = Pattern.compile("DTXSID\\d+");
+
   private final String apiKey;
   private final String apiPrefix;
   private final String pfasStructUrl;
   private final String dtxsidBatchLookupUrl;
 
-  // Single source of truth: DTXSID -> Substance
-  private final Map<String, Substance> substanceInfoByDtxsid = new ConcurrentHashMap<>();
+  private final @Nullable SubstanceRegistryCache cache;
 
-  private volatile boolean loaded = false;
+  /** One load, replaced whole so that no reader sees part of the next one. */
+  private record Generation(Map<String, Substance> substances, Instant retrievedAt, boolean fromCache) {}
+
+  // Single source of truth. Null until there is something to serve.
+  private volatile @Nullable Generation generation = null;
+
+  // Why the cache could not be read or written, or null when it last could.
+  private volatile @Nullable String cacheError = null;
 
   // Why the registry is in the state it is in. Written by SubstanceRegistryLoader,
   // read by the health check (to describe the condition) and by PfasAuthority
@@ -73,9 +92,19 @@ public class SubstanceRegistry {
    * @param lastError       the most recent failure's message, or null if none
    * @param backoffMs       the wait the loader applied after the last failure
    * @param nextAttemptAtMs epoch millis of the next scheduled retry, or 0 if none is scheduled
+   * @param fromCache       whether what is held was read from the cache, not yet from the EPA
+   * @param retrievedAt     when what is held was retrieved from the EPA, or null when nothing is held
+   * @param cacheError      why the cache could not be read or written, or null if there is no such error
    */
   public record LoadStatus(boolean loaded, int substanceCount, int failedAttempts, @Nullable String lastError,
-                           long backoffMs, long nextAttemptAtMs) {
+                           long backoffMs, long nextAttemptAtMs, boolean fromCache, @Nullable Instant retrievedAt,
+                           @Nullable String cacheError) {
+
+    /** The status of a registry without a cache. */
+    public LoadStatus(boolean loaded, int substanceCount, int failedAttempts, @Nullable String lastError,
+                      long backoffMs, long nextAttemptAtMs) {
+      this(loaded, substanceCount, failedAttempts, lastError, backoffMs, nextAttemptAtMs, false, null, null);
+    }
 
     /** Whether the loader is still waiting, as opposed to having an attempt due or in flight. */
     public boolean waitingToRetry(long nowMs) {
@@ -102,6 +131,12 @@ public class SubstanceRegistry {
   }
 
   public SubstanceRegistry(CedarConfig cedarConfig) {
+    this(cedarConfig, null);
+  }
+
+  /** @param cacheFile where to keep the last complete load, or null to keep it in memory only */
+  public SubstanceRegistry(CedarConfig cedarConfig, @Nullable Path cacheFile) {
+    this.cache = cacheFile == null ? null : new SubstanceRegistryCache(cacheFile);
     this.apiKey = cedarConfig.getExternalAuthorities().getEpaCompTox().getApiKey();
     this.apiPrefix = cedarConfig.getExternalAuthorities().getEpaCompTox().getApiPrefix();
     this.pfasStructUrl = this.apiPrefix + PFASSTRUCT_URL_SUFFIX;
@@ -109,16 +144,48 @@ public class SubstanceRegistry {
   }
 
   public Map<String, Substance> getSubstanceInfoByDtxsid() {
-    return substanceInfoByDtxsid;
+    Generation held = generation;
+    return held == null ? Map.of() : held.substances();
   }
 
+  /** Whether PFAS lookups can be served, from the EPA's answer or from the cache. */
   public boolean isLoaded() {
-    return loaded;
+    return generation != null;
+  }
+
+  /** Whether the EPA has yet to answer since this server started, whatever the cache supplied. */
+  boolean awaitsLiveLoad() {
+    Generation held = generation;
+    return held == null || held.fromCache();
   }
 
   public LoadStatus getLoadStatus() {
-    return new LoadStatus(loaded, substanceInfoByDtxsid.size(), failedAttempts, lastError, backoffMs,
-        nextAttemptAtMs);
+    Generation held = generation;
+    return new LoadStatus(held != null, held == null ? 0 : held.substances().size(), failedAttempts, lastError,
+        backoffMs, nextAttemptAtMs, held != null && held.fromCache(), held == null ? null : held.retrievedAt(),
+        cacheError);
+  }
+
+  /**
+   * Serves the stored generation when nothing is held yet. An unusable cache is reported and
+   * otherwise treated as an absent one, so it cannot keep the live load from being attempted.
+   */
+  void restoreFromCache() {
+    if (cache == null || generation != null) {
+      return;
+    }
+    try {
+      SubstanceRegistryCache.Snapshot stored = cache.read(pfasStructUrl);
+      if (stored != null) {
+        generation = new Generation(stored.substances(), stored.retrievedAt(), true);
+        log.info("CompTox: serving {} cached substances retrieved at {} until the EPA CTX API answers",
+            stored.substances().size(), stored.retrievedAt());
+      }
+      cacheError = null;
+    } catch (IOException | RuntimeException e) {
+      cacheError = "not read: " + e.getMessage();
+      log.warn("CompTox: the cache was not read: {}", e.getMessage(), e);
+    }
   }
 
   /** Called by the loader after a failed attempt, with the backoff it is about to apply. */
@@ -129,9 +196,10 @@ public class SubstanceRegistry {
     this.nextAttemptAtMs = nextAttemptAtMs;
   }
 
+  /** Forgets what is held in memory. A stored generation stays for the next start. */
   public void clearSubstances() {
-    substanceInfoByDtxsid.clear();
-    loaded = false;
+    generation = null;
+    cacheError = null;
     failedAttempts = 0;
     lastError = null;
     backoffMs = 0L;
@@ -142,8 +210,11 @@ public class SubstanceRegistry {
    * Loads PFASSTRUCTV5 into memory.
    * Step 1: GET list to retrieve all DTXSIDs.
    * Step 2: POST batches of DTXSIDs to fetch details (projection defaults to chemicaldetailstandard).
+   *
+   * <p>What is held changes only once every batch has arrived, so a load that fails leaves it serving.
    */
   public void loadSubstances() throws Exception {
+    final Map<String, Substance> substances = new LinkedHashMap<>();
     final Map<String, String> headers = new HashMap<>();
     headers.put("Accept", MediaType.APPLICATION_JSON);
     if (apiKey != null && !apiKey.isEmpty()) {
@@ -168,7 +239,14 @@ public class SubstanceRegistry {
     String json = EntityUtils.toString(entity, CharEncoding.UTF_8);
     List<String> dtxsids =
         JsonMapper.TOLERANT_MAPPER.readValue(json, new TypeReference<List<String>>() {});
+    if (dtxsids == null) {
+      throw new RuntimeException("PFASSTRUCTV5 response from EPA CTX API holds no list");
+    }
 
+    if (cache != null && (new LinkedHashSet<>(dtxsids).size() != dtxsids.size()
+        || dtxsids.stream().anyMatch(id -> id == null || !DTXSID.matcher(id).matches()))) {
+      throw new IOException("Malformed CompTox identifier list");
+    }
     // ---- 2) Batch-lookup details for those DTXSIDs ----
     headers.put(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON);
 
@@ -196,18 +274,80 @@ public class SubstanceRegistry {
       // Endpoint returns an array of detail objects; unknown fields ignored by the tolerant policy
       List<Substance> subs =
           JsonMapper.TOLERANT_MAPPER.readValue(detailJson, new TypeReference<List<Substance>>() {});
+      if (subs == null) {
+        throw new RuntimeException("CompTox batch starting at " + i + " holds no list of details");
+      }
 
+      if (cache != null && subs.size() != batch.size()) {
+        throw new IOException("Incomplete CompTox detail batch");
+      }
       for (Substance s : subs) {
         if (s == null || s.getDtxsid() == null) {
+          if (cache != null) throw new IOException("Missing CompTox detail identifier");
           continue;
         }
-        substanceInfoByDtxsid.put(s.getDtxsid(), s);
+        if (cache != null && (substances.containsKey(s.getDtxsid()) || !batch.contains(s.getDtxsid()))) {
+          throw new IOException("Unexpected or duplicate CompTox detail identifier");
+        }
+        substances.put(s.getDtxsid(), s);
       }
     }
-    loaded = true;
+
+    String defect = defectIn(new LinkedHashSet<>(dtxsids), substances);
+    if (defect != null) {
+      if (cache != null) {
+        throw new RuntimeException("The EPA CTX API's answer is incomplete: " + defect);
+      }
+      log.warn("CompTox: serving an incomplete load: {}", defect);
+    }
+
+    Generation loaded = new Generation(Collections.unmodifiableMap(substances), Instant.now(), false);
     failedAttempts = 0;
     lastError = null;
     backoffMs = 0L;
     nextAttemptAtMs = 0L;
+    generation = loaded;
+    store(loaded);
+  }
+
+  /** Stores a load. One that cannot be stored is still served, and the stored one stays. */
+  private void store(Generation loaded) {
+    if (cache == null) {
+      return;
+    }
+    try {
+      cache.write(new SubstanceRegistryCache.Snapshot(pfasStructUrl, loaded.retrievedAt(), loaded.substances()));
+      cacheError = null;
+    } catch (IOException | RuntimeException e) {
+      cacheError = "not updated: " + e.getMessage();
+      log.warn("CompTox: the cache was not updated: {}", e.getMessage(), e);
+    }
+  }
+
+  /**
+   * What keeps the substances from being a complete answer for the listed identifiers, or null when
+   * nothing does. Every listed identifier needs a named substance, and no other substance may be held.
+   */
+  static @Nullable String defectIn(Set<String> listed, Map<String, Substance> substances) {
+    if (listed.isEmpty()) {
+      return "the PFAS list is empty";
+    }
+    for (String dtxsid : listed) {
+      if (dtxsid == null || !DTXSID.matcher(dtxsid).matches()) {
+        return "the PFAS list holds a value that is not a DTXSID";
+      }
+      Substance substance = substances.get(dtxsid);
+      if (substance == null) {
+        return "no details for " + dtxsid;
+      }
+      String name = substance.getPreferredName();
+      if (name == null || name.isBlank()) {
+        return "no preferred name for " + dtxsid;
+      }
+    }
+    if (substances.size() != listed.size()) {
+      return "details for a substance the PFAS list does not hold";
+    }
+    return null;
   }
 }

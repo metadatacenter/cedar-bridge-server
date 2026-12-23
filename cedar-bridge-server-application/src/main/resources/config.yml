@@ -1,3 +1,7 @@
+# Set this to an absolute path to keep the last complete CompTox load across restarts. The bridge then
+# serves PFAS lookups from it until the EPA answers. Unset, nothing is stored.
+# compToxCacheFile: /path/to/comp-tox-registry.json
+# compToxRefreshHours: 0  # Set a positive interval only with a cache file.
 server:
   applicationConnectors:
   - type: http

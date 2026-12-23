@@ -35,6 +35,10 @@ import com.codahale.metrics.health.HealthCheck;
  * <p>So the condition is reported in the message, where monitoring and operators can still see it,
  * and the result stays healthy. If this should ever page someone, that belongs on a metric or a
  * separate non-gating endpoint, not on the binary that gates deploys.
+ *
+ * <p>The result's {@code ready} detail says whether PFAS lookups can be served, separately from the
+ * health of the process. {@code servedFrom} is {@code live}, {@code cache} or {@code none}, and
+ * {@code retrievedAt} dates what is served.
  */
 public class CompToxHealthCheck extends HealthCheck {
   private final SubstanceRegistry registry;
@@ -54,16 +58,36 @@ public class CompToxHealthCheck extends HealthCheck {
    * configuration or a live registry.
    */
   static Result resultFor(SubstanceRegistry.LoadStatus status, long nowMs) {
-    return Result.healthy(describe(status, nowMs));
+    ResultBuilder result = Result.builder().healthy().withMessage(describe(status, nowMs))
+        .withDetail("ready", status.loaded())
+        .withDetail("servedFrom", !status.loaded() ? "none" : status.fromCache() ? "cache" : "live");
+    if (status.retrievedAt() != null) {
+      result.withDetail("retrievedAt", status.retrievedAt().toString());
+    }
+    return result.build();
   }
 
   /** The health message for a given status. */
   static String describe(SubstanceRegistry.LoadStatus status, long nowMs) {
-    if (status.loaded()) {
-      return "CompTox registry loaded: " + status.substanceCount() + " substances";
+    StringBuilder sb = new StringBuilder();
+    if (!status.loaded()) {
+      sb.append("CompTox registry not loaded, so PFAS lookups return 503");
+      describeAttempts(sb, status, nowMs);
+    } else {
+      sb.append("CompTox registry loaded: ").append(status.substanceCount()).append(" substances");
+      if (status.fromCache()) {
+        sb.append(" from the cache, retrieved at ").append(status.retrievedAt());
+        describeAttempts(sb, status, nowMs);
+      }
     }
+    if (status.cacheError() != null) {
+      sb.append(". Cache ").append(status.cacheError());
+    }
+    return sb.toString();
+  }
 
-    StringBuilder sb = new StringBuilder("CompTox registry not loaded, so PFAS lookups return 503");
+  /** How the attempts to load from the EPA have gone, and when the next one is due. */
+  private static void describeAttempts(StringBuilder sb, SubstanceRegistry.LoadStatus status, long nowMs) {
     if (status.failedAttempts() > 0) {
       sb.append("; ").append(status.failedAttempts())
           .append(status.failedAttempts() == 1 ? " failed attempt" : " consecutive failed attempts");
@@ -80,6 +104,5 @@ public class CompToxHealthCheck extends HealthCheck {
         sb.append(". A retry is in progress");
       }
     }
-    return sb.toString();
   }
 }
