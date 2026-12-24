@@ -58,6 +58,11 @@ public class PubMedAuthority implements ExternalAuthority {
   }
 
   @Override
+  public boolean spendsDeploymentCredential() {
+    return true;
+  }
+
+  @Override
   public String registryName() {
     return "NCBI E-utilities";
   }

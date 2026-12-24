@@ -88,6 +88,11 @@ public class OrcidAuthority implements ExternalAuthority {
   }
 
   @Override
+  public boolean spendsDeploymentCredential() {
+    return true;
+  }
+
+  @Override
   public String registryName() {
     return "ORCID";
   }

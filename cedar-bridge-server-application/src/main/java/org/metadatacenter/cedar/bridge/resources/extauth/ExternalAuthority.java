@@ -38,6 +38,14 @@ public interface ExternalAuthority {
   String registryName();
 
   /**
+   * Whether asking this registry spends a credential the deployment holds. Each such request is charged
+   * to the allowance that all callers of the authority share.
+   */
+  default boolean spendsDeploymentCredential() {
+    return false;
+  }
+
+  /**
    * The terms this authority offers for a name: at most {@code limit} of them, skipping the first
    * {@code offset}.
    *

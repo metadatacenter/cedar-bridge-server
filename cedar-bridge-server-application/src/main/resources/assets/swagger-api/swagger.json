@@ -505,6 +505,16 @@
             },
             "description" : "The request does not accept a JSON response"
           },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The caller's address, or all callers of the authority together, exceeded the rate the deployment allows. Retry-After says how many seconds to wait"
+          },
           "500" : {
             "content" : {
               "application/json" : {
@@ -602,6 +612,16 @@
               }
             },
             "description" : "The request Content-Type is not application/json"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The caller's address, or all callers of the authority together, exceeded the rate the deployment allows. Retry-After says how many seconds to wait"
           }
         },
         "summary" : "Verify a stored authority identifier",
@@ -669,6 +689,16 @@
               }
             },
             "description" : "The request does not accept a JSON response"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The caller's address, or all callers of the authority together, exceeded the rate the deployment allows. Retry-After says how many seconds to wait"
           },
           "500" : {
             "content" : {
