@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -13,6 +14,7 @@ public class SubstanceRegistryLoader implements Managed {
   private static final Logger log = LoggerFactory.getLogger(SubstanceRegistryLoader.class);
 
   private final SubstanceRegistry substanceRegistry;
+  private final long refreshMs;
 
   // single-threaded scheduler for retry/backoff
   private final ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -31,7 +33,12 @@ public class SubstanceRegistryLoader implements Managed {
   private static final long MAX_BACKOFF_MS     = 10 * 60_000L; // 10m
 
   public SubstanceRegistryLoader(SubstanceRegistry substanceRegistry) {
+    this(substanceRegistry, Duration.ZERO);
+  }
+
+  public SubstanceRegistryLoader(SubstanceRegistry substanceRegistry, Duration interval) {
     this.substanceRegistry = substanceRegistry;
+    refreshMs = interval.toMillis();
   }
 
   @Override
@@ -54,11 +61,17 @@ public class SubstanceRegistryLoader implements Managed {
   }
 
   private void schedule(long delayMs) {
-    pendingLoad = exec.schedule(this::loadOnce, delayMs, TimeUnit.MILLISECONDS);
+    if (exec.isShutdown()) return;
+    try {
+      pendingLoad = exec.schedule(this::loadOnce, delayMs, TimeUnit.MILLISECONDS);
+    } catch (RejectedExecutionException e) {
+      if (!exec.isShutdown()) throw e;
+    }
   }
 
   private void loadOnce() {
-    if (substanceRegistry.isLoaded()) {
+    // A cached generation is served meanwhile, and does not stand in for the EPA's own answer.
+    if (refreshMs == 0 && !substanceRegistry.awaitsLiveLoad()) {
       return;
     }
     // avoid overlapping loads
@@ -68,9 +81,13 @@ public class SubstanceRegistryLoader implements Managed {
 
     try {
       int n = attempts.get() + 1;
+      if (n == 1) {
+        substanceRegistry.restoreFromCache();
+      }
       log.info("CompTox: starting load attempt {}", n);
       substanceRegistry.loadSubstances();
       attempts.set(0);
+      if (refreshMs > 0) schedule(refreshMs);
       log.info("CompTox: load complete ({} substances)", substanceRegistry.getSubstanceInfoByDtxsid().size());
     } catch (Exception e) {
       int n = attempts.incrementAndGet();
@@ -84,6 +101,7 @@ public class SubstanceRegistryLoader implements Managed {
           n, e.getMessage(), backoff / 1000, e);
       schedule(backoff);
     } finally {
+      if (exec.isShutdown()) substanceRegistry.clearSubstances();
       loading.set(false);
     }
   }

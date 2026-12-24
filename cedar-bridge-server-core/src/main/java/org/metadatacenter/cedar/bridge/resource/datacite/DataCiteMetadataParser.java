@@ -110,29 +110,30 @@ public final class DataCiteMetadataParser {
   private static <T> void fill(ParentSchemaArtifact schema, List<Entry<T>> entries, T source, Context context,
                                Children children) {
     for (Entry<T> entry : entries) {
-      if (entry instanceof Value<T> value) {
-        FieldInstanceArtifact field =
-            fieldValue(schema.getFieldSchemaArtifact(value.field()), value.part(), value.reader().read(source, context));
-        if (field != null) {
-          children.fields.put(value.field(), field);
-        }
-      } else if (entry instanceof Values<T> values) {
-        List<String> contents = values.get().apply(source);
-        if (contents != null && !contents.isEmpty()) {
-          FieldSchemaArtifact fieldSchema = schema.getFieldSchemaArtifact(values.field());
-          List<FieldInstanceArtifact> fields = new ArrayList<>();
-          for (String content : contents) {
-            FieldInstanceArtifact field = fieldValue(fieldSchema, Part.VALUE, content);
-            if (field != null) {
-              fields.add(field);
-            }
+      switch (entry) {
+        case Value<T> value -> {
+          FieldInstanceArtifact field =
+              fieldValue(schema.getFieldSchemaArtifact(value.field()), value.part(), value.reader().read(source, context));
+          if (field != null) {
+            children.fields.put(value.field(), field);
           }
-          children.multiFields.put(values.field(), fields);
         }
-      } else if (entry instanceof Elements<T, ?> elements) {
-        fillElements(schema, elements, source, context, children);
-      } else if (entry instanceof Element<T, ?> element) {
-        fillElement(schema, element, source, context, children);
+        case Values<T> values -> {
+          List<String> contents = values.get().apply(source);
+          if (contents != null && !contents.isEmpty()) {
+            FieldSchemaArtifact fieldSchema = schema.getFieldSchemaArtifact(values.field());
+            List<FieldInstanceArtifact> fields = new ArrayList<>();
+            for (String content : contents) {
+              FieldInstanceArtifact field = fieldValue(fieldSchema, Part.VALUE, content);
+              if (field != null) {
+                fields.add(field);
+              }
+            }
+            children.multiFields.put(values.field(), fields);
+          }
+        }
+        case Elements<T, ?> elements -> fillElements(schema, elements, source, context, children);
+        case Element<T, ?> element -> fillElement(schema, element, source, context, children);
       }
     }
   }

@@ -74,34 +74,35 @@ public final class CedarInstanceParser {
                                   Context context) throws DataCiteInstanceValidationException {
     boolean filled = false;
     for (Entry<T> entry : entries) {
-      if (entry instanceof Value<T> value) {
-        String content = InstanceValues.content(instance.singleInstanceFieldInstances().get(value.field()),
-            value.part());
-        if (InstanceValues.isBlank(content)) {
-          content = null;
-          if (value.requiredAs() != null) {
-            context.problems().missing(value.requiredAs());
+      switch (entry) {
+        case Value<T> value -> {
+          String content = InstanceValues.content(instance.singleInstanceFieldInstances().get(value.field()),
+              value.part());
+          if (InstanceValues.isBlank(content)) {
+            content = null;
+            if (value.requiredAs() != null) {
+              context.problems().missing(value.requiredAs());
+            }
+          }
+          value.writer().write(target, content, context);
+          filled |= content != null;
+        }
+        case Values<T> values -> {
+          List<String> contents = new ArrayList<>();
+          for (FieldInstanceArtifact field : instance.multiInstanceFieldInstances().getOrDefault(values.field(),
+              List.of())) {
+            String content = field.jsonLdValue().orElse(null);
+            if (!InstanceValues.isBlank(content)) {
+              contents.add(content);
+            }
+          }
+          if (!contents.isEmpty()) {
+            values.set().accept(target, contents);
+            filled = true;
           }
         }
-        value.writer().write(target, content, context);
-        filled |= content != null;
-      } else if (entry instanceof Values<T> values) {
-        List<String> contents = new ArrayList<>();
-        for (FieldInstanceArtifact field : instance.multiInstanceFieldInstances().getOrDefault(values.field(),
-            List.of())) {
-          String content = field.jsonLdValue().orElse(null);
-          if (!InstanceValues.isBlank(content)) {
-            contents.add(content);
-          }
-        }
-        if (!contents.isEmpty()) {
-          values.set().accept(target, contents);
-          filled = true;
-        }
-      } else if (entry instanceof Elements<T, ?> elements) {
-        filled |= fillElements(instance, elements, target, context);
-      } else if (entry instanceof Element<T, ?> element) {
-        filled |= fillElement(instance, element, target, context);
+        case Elements<T, ?> elements -> filled |= fillElements(instance, elements, target, context);
+        case Element<T, ?> element -> filled |= fillElement(instance, element, target, context);
       }
     }
     return filled;

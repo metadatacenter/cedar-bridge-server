@@ -11,6 +11,7 @@ import org.metadatacenter.cedar.util.dw.CedarMicroserviceApplication;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.model.ServerName;
 
+import java.nio.file.Path;
 import java.util.List;
 
 public class BridgeServerApplication extends CedarMicroserviceApplication<BridgeServerConfiguration> {
@@ -46,9 +47,15 @@ public class BridgeServerApplication extends CedarMicroserviceApplication<Bridge
     final DataCiteResource dataCite = new DataCiteResource(cedarConfig, doiRegistrations);
     environment.jersey().register(dataCite);
 
-    final SubstanceRegistry substanceRegistry = new SubstanceRegistry(cedarConfig);
+    final String cacheFile = configuration.getCompToxCacheFile();
+    if (configuration.getCompToxRefreshHours() > 0 && (cacheFile == null || cacheFile.isBlank())) {
+      throw new IllegalArgumentException("Periodic CompTox refresh requires compToxCacheFile");
+    }
+    final SubstanceRegistry substanceRegistry = new SubstanceRegistry(cedarConfig,
+        cacheFile == null || cacheFile.isBlank() ? null : Path.of(cacheFile));
 
-    environment.lifecycle().manage(new SubstanceRegistryLoader(substanceRegistry));
+    environment.lifecycle().manage(new SubstanceRegistryLoader(substanceRegistry,
+        java.time.Duration.ofHours(configuration.getCompToxRefreshHours())));
 
     // One route for every external authority, in the order CEE's own descriptors list them. An
     // entry answers for one registry and says nothing about routing, parameters, pagination or
