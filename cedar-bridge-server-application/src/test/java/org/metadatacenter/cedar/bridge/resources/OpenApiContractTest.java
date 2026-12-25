@@ -80,7 +80,7 @@ class OpenApiContractTest {
   void authoritySearchDocumentsEveryAnswer() throws IOException {
     JsonNode operation = readSpec().at("/paths/~1ext-auth~1{authority}~1search-by-name/get");
     assertAnswers(operation, "200", "#/components/schemas/AuthoritySearchResults",
-        "400", "404", "406", "500", "502", "503");
+        "400", "404", "406", "429", "500", "502", "503");
     assertTrue(operation.path("description").asText().contains("objects.authorityAnswer"),
         operation.path("description").asText());
     assertSaysWhichRegistryAnswersAreA502(operation);
@@ -90,7 +90,7 @@ class OpenApiContractTest {
   void authorityLookupDocumentsEveryAnswer() throws IOException {
     JsonNode operation = readSpec().at("/paths/~1ext-auth~1{authority}~1{id}/get");
     assertAnswers(operation, "200", "#/components/schemas/AuthorityDetails",
-        "400", "404", "406", "500", "502", "503");
+        "400", "404", "406", "429", "500", "502", "503");
     assertTrue(operation.at("/responses/404/description").asText().contains("objects.authorityAnswer"),
         operation.at("/responses/404").toString());
     assertSaysWhichRegistryAnswersAreA502(operation);

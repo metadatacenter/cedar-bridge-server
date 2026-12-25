@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 import org.metadatacenter.util.http.CedarError;
 import org.metadatacenter.cedar.bridge.resources.UpstreamRefusal;
 import org.metadatacenter.cedar.util.dw.CedarMicroserviceResource;
+import org.metadatacenter.cedar.util.dw.ratelimit.UserRateLimitException;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.constant.HttpConstants;
 import org.metadatacenter.exception.CedarException;
@@ -86,10 +87,10 @@ import static org.metadatacenter.constant.CedarQueryParameters.QP_Q;
  * credentials. An anonymous caller therefore spends CEDAR's quota at ORCID, PubMed and RRID, and can
  * use this service as an unauthenticated relay to them.
  *
- * <p>The cost is bounded by whatever those three registries allow the deployment per period, and
- * nothing here bounds it further: there is no rate limit, no per-caller accounting, and no way to
- * tell one caller from another. An operator setting quotas should size them for the open internet
- * rather than for CEDAR's user count.
+ * <p>Two limits bound that cost. nginx limits each client address, and a request that would spend one of
+ * the three credentials is charged here to the allowance all callers of that authority share, under
+ * {@code rateLimits.anonymous}. Neither tells one caller from another beyond its address, so an operator
+ * setting quotas should size them for the open internet rather than for CEDAR's user count.
  */
 @Path("/ext-auth/{authority}")
 @Produces(MediaType.APPLICATION_JSON)
@@ -128,6 +129,8 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
       + "in which case Retry-After says when to try again.";
   private static final String NOT_ACCEPTABLE = "The request does not accept a JSON response";
   private static final String INTERNAL_ERROR = "Internal server error";
+  private static final String RATE_LIMITED = "The caller's address, or all callers of the authority together, "
+      + "exceeded the rate the deployment allows. Retry-After says how many seconds to wait";
 
   private final Map<String, ExternalAuthority> authoritiesBySegment = new LinkedHashMap<>();
 
@@ -181,6 +184,8 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
           + "search with 404 (upstreamServerError)",
           content = @Content(schema = @Schema(implementation = CedarError.class))),
       @ApiResponse(responseCode = "406", description = NOT_ACCEPTABLE,
+          content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "429", description = RATE_LIMITED,
           content = @Content(schema = @Schema(implementation = CedarError.class))),
       @ApiResponse(responseCode = "500", description = INTERNAL_ERROR,
           content = @Content(schema = @Schema(implementation = CedarError.class))),
@@ -264,6 +269,8 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
           content = @Content(schema = @Schema(implementation = CedarError.class))),
       @ApiResponse(responseCode = "406", description = NOT_ACCEPTABLE,
           content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "429", description = RATE_LIMITED,
+          content = @Content(schema = @Schema(implementation = CedarError.class))),
       @ApiResponse(responseCode = "500", description = INTERNAL_ERROR,
           content = @Content(schema = @Schema(implementation = CedarError.class))),
       @ApiResponse(responseCode = "502", description = REGISTRY_502,
@@ -323,6 +330,7 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
   @ApiResponse(responseCode = "400", description = "Malformed identifier or request shape", content = @Content(schema = @Schema(implementation = CedarError.class)))
   @ApiResponse(responseCode = "404", description = UNKNOWN_AUTHORITY, content = @Content(schema = @Schema(implementation = CedarError.class)))
   @ApiResponse(responseCode = "415", description = "The request Content-Type is not application/json", content = @Content(schema = @Schema(implementation = CedarError.class)))
+  @ApiResponse(responseCode = "429", description = RATE_LIMITED, content = @Content(schema = @Schema(implementation = CedarError.class)))
   public Response verify(@PathParam(PP_AUTHORITY) String segment, @Parameter(hidden = true) JsonNode request) {
     ExternalAuthority authority = authoritiesBySegment.get(segment);
     if (authority == null) return unknownAuthority(segment);
@@ -371,6 +379,9 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
         return verification("failed", "authorityMembership", "The authority does not hold this identifier.", iri);
       }
       return verification("unavailable", "semanticUnavailable", "The authority could not verify this identifier.", iri);
+    } catch (UserRateLimitException limited) {
+      // The registry was never asked, so the caller is told to wait rather than that it is unavailable.
+      throw limited;
     } catch (CedarException | RuntimeException e) {
       // Outages, unusable upstream bodies and a registry still loading are never negative evidence.
       return verification("unavailable", "semanticUnavailable", "The authority is unavailable for verification.", iri);
@@ -393,6 +404,10 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
     AuthorityCircuitBreaker breaker = breakersBySegment.get(segment);
     if (breaker == null) {
       throw new IllegalStateException("No circuit breaker guards the authority at " + segment);
+    }
+    ExternalAuthority authority = authoritiesBySegment.get(segment);
+    if (authority != null && authority.spendsDeploymentCredential()) {
+      chargeAnonymousAllowance(segment);
     }
     try {
       return breaker.call(call);
