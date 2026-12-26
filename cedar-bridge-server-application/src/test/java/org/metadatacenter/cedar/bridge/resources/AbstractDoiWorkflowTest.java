@@ -30,7 +30,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -79,7 +78,6 @@ abstract class AbstractDoiWorkflowTest {
   CedarConfig config;
   CedarRequestContext context;
   private CedarDataServices dataServices;
-  private final List<Neo4jDoiRegistrationStore> stores = new ArrayList<>();
   private Supplier<String> suffixes;
 
   @BeforeEach
@@ -124,7 +122,6 @@ abstract class AbstractDoiWorkflowTest {
 
   @AfterEach
   void stopFakes() {
-    stores.forEach(Neo4jDoiRegistrationStore::close);
     dataCite.close();
     resourceServer.close();
   }
@@ -132,7 +129,6 @@ abstract class AbstractDoiWorkflowTest {
   /** The DOI routes as a newly started server answers them, over the records the graph holds. */
   DataCiteResource resource() {
     Neo4jDoiRegistrationStore store = new Neo4jDoiRegistrationStore(ScratchNeo4j.driver());
-    stores.add(store);
     return new DataCiteResource(config, dataServices, dataCiteClient(),
         ProxyUtil::proxyPatch, store, suffixes) {
       @Override
@@ -186,9 +182,7 @@ abstract class AbstractDoiWorkflowTest {
 
   /** The artifact's DOI record, read as a newly started server reads it. */
   DoiRegistration recorded(String sourceId) {
-    try (Neo4jDoiRegistrationStore store = new Neo4jDoiRegistrationStore(ScratchNeo4j.driver())) {
-      return store.find(sourceId).orElse(null);
-    }
+    return new Neo4jDoiRegistrationStore(ScratchNeo4j.driver()).find(sourceId).orElse(null);
   }
 
   @SuppressWarnings("unchecked")
