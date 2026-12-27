@@ -38,6 +38,7 @@ import org.metadatacenter.id.CedarTemplateId;
 import org.metadatacenter.model.CedarResourceType;
 import org.metadatacenter.model.ModelNodeNames;
 import org.metadatacenter.rest.context.CedarRequestContext;
+import org.metadatacenter.util.ModelUtil;
 import org.metadatacenter.util.http.CedarResponse;
 import org.metadatacenter.util.json.JsonMapper;
 import org.slf4j.Logger;
@@ -343,6 +344,24 @@ public final class DoiMinting {
     Response invalid = refusalOfMetadata(artifacts.validate(settings.templateId(), instance, c));
     if (invalid != null) {
       return invalid;
+    }
+    if (publish) {
+      // A published DOI cannot be withdrawn. Check the exact attachment shape against
+      // the source instance's own template before a new registration or draft update.
+      String candidate = recorded.map(DoiRegistration::doi).orElse(settings.prefix() + "/preflight");
+      ObjectNode proposed = ModelUtil.withDOI(source.document(), source.type(), doiName(candidate));
+      if (proposed == null) {
+        return CedarResponse.badRequest().errorKey(CedarErrorKey.INVALID_INPUT)
+            .message("The source artifact cannot accept a DOI annotation in its current @context").build();
+      }
+      if (source.type() == CedarResourceType.INSTANCE) {
+        String template = proposed.path(ModelNodeNames.SCHEMA_IS_BASED_ON).asText("");
+        if (template.isBlank() || !Boolean.TRUE.equals(artifacts.validate(template, proposed, c).getLeft())) {
+          return CedarResponse.badRequest().errorKey(CedarErrorKey.INVALID_INPUT)
+              .message("The source instance with a DOI annotation must validate against its template before publication")
+              .build();
+        }
+      }
     }
     Request request;
     try {

@@ -103,7 +103,8 @@ class DataCiteDoiRoutesTest {
 
   private static final ObjectNode DATACITE_TEMPLATE = DataCiteFixtures.templateDocument();
   private static final ObjectNode SOURCE_ARTIFACT = JsonMapper.STRICT_MAPPER.createObjectNode()
-      .put("@id", SOURCE_ID).put("schema:name", "Source instance");
+      .put("@id", SOURCE_ID).put("schema:name", "Source instance").put("schema:isBasedOn", TEMPLATE_ID)
+      .set("@context", JsonMapper.STRICT_MAPPER.createObjectNode());
 
   private enum DataCiteCall { DRAFT_LOOKUP, METADATA_READ, CREATE, UPDATE }
 
@@ -117,6 +118,7 @@ class DataCiteDoiRoutesTest {
   private final Map<DataCiteCall, Reply> dataCiteReplies = new EnumMap<>(DataCiteCall.class);
   private final List<SentToDataCite> sentToDataCite = new CopyOnWriteArrayList<>();
   private final List<String> sentToResource = new CopyOnWriteArrayList<>();
+  private String attachmentValidationReply;
   private String validationReply = "{\"validates\":\"true\"}";
   private String templateReply = DATACITE_TEMPLATE.toString();
   private String sourceReply = SOURCE_ARTIFACT.toString();
@@ -139,13 +141,17 @@ class DataCiteDoiRoutesTest {
       // Read the whole request before answering. A validation request carries the DataCite template,
       // and a reply sent while the client is still writing it closes the connection under the client,
       // which fails as a broken pipe wherever the socket buffers are smaller than the template.
-      exchange.getRequestBody().readAllBytes();
+      byte[] requestBody = exchange.getRequestBody().readAllBytes();
       String path = exchange.getRequestURI().getPath();
       String reply;
       int status = 200;
       if (path.startsWith("/artifact-validations/")) {
         sentToResource.add("validate");
-        reply = validationReply;
+        JsonNode candidate = JsonMapper.STRICT_MAPPER.readTree(requestBody).path("instance");
+        reply = attachmentValidationReply != null && SOURCE_ID.equals(candidate.path("@id").asText())
+            && "@nest".equals(candidate.at("/@context/_annotations").asText())
+            && candidate.path("_annotations").has(ModelNodeNames.DATACITE_DOI_URI)
+            ? attachmentValidationReply : validationReply;
       } else if (path.equals("/templates/" + TEMPLATE_ID)) {
         sentToResource.add("read template");
         reply = templateReply;
@@ -490,6 +496,16 @@ class DataCiteDoiRoutesTest {
     assertEquals("DataCite", error.parameters.get("upstreamService"));
     assertEquals(JsonMapper.STRICT_MAPPER.readTree(refused).path("errors"), error.objects.get("dataCiteErrors"));
     assertEquals(List.of(DataCiteCall.DRAFT_LOOKUP), calls());
+  }
+
+  @Test
+  void refusesPublicationWhenALegacyTemplateForbidsTheDoiAnnotation() throws Exception {
+    attachmentValidationReply = "{\"validates\":false}";
+    Response response = resource.createDoiRegistration(registration("publish"));
+    assertEquals(400, response.getStatus());
+    assertEquals(List.of("read source", "read template", "validate", "read template", "validate"), sentToResource);
+    assertTrue(calls().isEmpty());
+    assertTrue(registrations.find(SOURCE_ID).isEmpty());
   }
 
   @Test

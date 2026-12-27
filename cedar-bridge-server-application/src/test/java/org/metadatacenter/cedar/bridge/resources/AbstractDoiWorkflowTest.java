@@ -166,7 +166,8 @@ abstract class AbstractDoiWorkflowTest {
   String newSource() {
     String id = "https://repo.metadatacenter.org/template-instances/" + UUID.randomUUID();
     resourceServer.addSource(id, JsonMapper.STRICT_MAPPER.createObjectNode()
-        .put("@id", id).put("schema:name", "Source instance"));
+        .put("@id", id).put("schema:name", "Source instance").put("schema:isBasedOn", TEMPLATE_ID)
+        .set("@context", JsonMapper.STRICT_MAPPER.createObjectNode()));
     return id;
   }
 
