@@ -281,7 +281,7 @@ public final class DoiMinting {
       throw new DoiResponses.DataCiteLookupRefused(held.status(), held.body());
     }
     JsonNode attributes = JsonMapper.STRICT_MAPPER.readTree(held.body()).path("data").path(DataciteConstants.ATTRIBUTES);
-    if (!isFor(attributes, source)) {
+    if (!isFor(attributes, landingPages(source))) {
       return null;
     }
     return new Draft(registration.doi(), attributes, !DataciteConstants.DRAFT.equals(attributes.path("state").asText()));
@@ -292,7 +292,8 @@ public final class DoiMinting {
    * a draft begun before CEDAR recorded its DOIs is found this way.
    */
   private @Nullable Draft unrecordedDraft(Source source) throws IOException, InterruptedException {
-    Answer listed = dataCite.listDrafts(landingPage(source));
+    List<String> pages = landingPages(source);
+    Answer listed = dataCite.listDrafts(pages);
     if (listed.status() != 200) {
       throw new DoiResponses.DataCiteLookupRefused(listed.status(), listed.body());
     }
@@ -303,9 +304,13 @@ public final class DoiMinting {
     // A DOI in any state but draft is not one the form can update: a findable DOI cannot go back to draft.
     for (JsonNode entry : listing) {
       JsonNode attributes = entry.path(DataciteConstants.ATTRIBUTES);
-      if (DataciteConstants.DRAFT.equals(attributes.path("state").asText())) {
+      // Search results can include near matches. Only adopt a draft for this exact artifact.
+      if (DataciteConstants.DRAFT.equals(attributes.path("state").asText())
+          && isFor(attributes, pages)) {
         String doi = attributes.path(DataciteConstants.DOI).asText(entry.path("id").asText(""));
-        return doi.isBlank() ? null : new Draft(doi, attributes, false);
+        if (!doi.isBlank()) {
+          return new Draft(doi, attributes, false);
+        }
       }
     }
     return null;
@@ -489,7 +494,7 @@ public final class DoiMinting {
   private DoiRegistration settled(Request request, DoiRegistration registration, Answer held) throws IOException {
     String sourceId = request.source().id();
     JsonNode attributes = JsonMapper.STRICT_MAPPER.readTree(held.body()).path("data").path(DataciteConstants.ATTRIBUTES);
-    if (!isFor(attributes, request.source())) {
+    if (!isFor(attributes, landingPages(request.source()))) {
       String replacement = settings.prefix() + "/" + suffixes.get();
       log.warn("DataCite holds the DOI {} reserved for {} for another landing page; reserving {} instead",
           registration.doi(), sourceId, replacement);
@@ -598,18 +603,17 @@ public final class DoiMinting {
         .parameter("sourceArtifactId", sourceArtifactId));
   }
 
-  /** The URL a DOI for the artifact resolves to, which CEDAR always registers. */
-  private String landingPage(Source source) {
-    String landingPage = GenerateOpenViewUrl.getOpenViewUrl(source.id(), cedarConfig);
-    if (landingPage == null) {
+  private List<String> landingPages(Source source) {
+    List<String> pages = GenerateOpenViewUrl.landingPages(source.id(), cedarConfig);
+    if (pages.isEmpty()) {
       throw new IllegalStateException("A " + source.type().getValue() + " has no OpenView landing page for a DOI");
     }
-    return landingPage;
+    return pages;
   }
 
   /** Whether DataCite's attributes for a DOI are this artifact's, which its landing page shows. */
-  private boolean isFor(JsonNode attributes, Source source) {
-    return landingPage(source).equals(attributes.path("url").asText(null));
+  private static boolean isFor(JsonNode attributes, List<String> pages) {
+    return pages.contains(attributes.path("url").asText(""));
   }
 
   /** The DOI the artifact carries in its annotations, as a resolver URL, or null when it carries none. */

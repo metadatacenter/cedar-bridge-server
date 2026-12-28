@@ -10,7 +10,9 @@ import java.net.URLEncoder;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * The requests the DOI workflow makes of DataCite's REST API. Each carries the repository credential,
@@ -48,13 +50,16 @@ final class DataCiteClient {
    * CEDAR recorded its DOIs is found this way. DataCite lists a draft only to a request that names the
    * repository holding it and asks for drafts, and it lists from a search index that lags each write.
    */
-  Answer listDrafts(String landingPage) throws IOException, InterruptedException {
+  Answer listDrafts(List<String> landingPages) throws IOException, InterruptedException {
+    // Group the alternatives so the publisher restriction applies to both addresses.
+    String urls = landingPages.stream()
+        .map(page -> "url:%22" + URLEncoder.encode(page, StandardCharsets.UTF_8) + "%22")
+        .collect(Collectors.joining("%20OR%20", "%28", "%29"));
     String query = settings.endpointUrl() + DataciteConstants.QUERY_AFFILIATION + DataciteConstants.QUERY_DETAIL
         + DataciteConstants.QUERY_CLIENT_ID
         + URLEncoder.encode(settings.repositoryId().toLowerCase(Locale.ROOT), StandardCharsets.UTF_8)
         + DataciteConstants.QUERY_STATE_DRAFT
-        + DataciteConstants.QUERY_PUBLISHER + "%20AND%20url:%22"
-        + URLEncoder.encode(landingPage, StandardCharsets.UTF_8) + "%22";
+        + DataciteConstants.QUERY_PUBLISHER + "%20AND%20" + urls;
     return send(HttpRequest.newBuilder(URI.create(query)).GET());
   }
 

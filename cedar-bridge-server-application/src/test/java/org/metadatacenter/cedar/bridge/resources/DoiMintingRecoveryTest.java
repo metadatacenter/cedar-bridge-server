@@ -2,12 +2,16 @@ package org.metadatacenter.cedar.bridge.resources;
 
 import com.fasterxml.jackson.databind.node.TextNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.metadatacenter.cedar.bridge.resources.doi.DoiRegistration;
 import org.metadatacenter.cedar.bridge.resources.doi.DoiRegistrationState;
 import org.metadatacenter.error.CedarErrorKey;
 import org.metadatacenter.util.http.CedarError;
 
 import jakarta.ws.rs.core.Response;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -247,12 +251,38 @@ class DoiMintingRecoveryTest extends AbstractDoiWorkflowTest {
 
   // Association
 
-  /** A draft begun before CEDAR kept records is found by its landing page once, then recorded and kept. */
+  private static String fullIdLandingPage(String source) {
+    return OPENVIEW_BASE + "template-instances/" + URLEncoder.encode(source, StandardCharsets.UTF_8);
+  }
+
   @Test
-  void aDraftBegunBeforeRecordsIsAdoptedRatherThanDuplicated() throws Exception {
+  void aPublishedDoiUnderTheFullIdIsAttachedWithoutAnotherRegistration() throws Exception {
+    String source = newSource();
+    dataCite.fail(CREATE, NEVER_ARRIVED);
+    assertEquals(502, resource().createDOI(source, "publish", metadata("required-only")).getStatus());
+    String doi = recorded(source).doi();
+    dataCite.hold(doi, "findable", fullIdLandingPage(source), "Already published");
+
+    int before = dataCite.calls().size();
+    assertEquals(409, resource().createDOIStart(source).getStatus());
+    Response retry = resource().createDOI(source, "publish", metadata("required-only"));
+
+    assertEquals(201, retry.getStatus());
+    assertEquals(doi, doiOf(retry));
+    assertEquals(List.of(READ, READ), dataCite.calls().subList(before, dataCite.calls().size()));
+    assertEquals(List.of(doi), dataCite.dois());
+    assertEquals("https://doi.org/" + doi, resourceServer.carriedDoi(source));
+    assertEquals(DoiRegistrationState.ATTACHED, recorded(source).state());
+  }
+
+  /** A draft begun before CEDAR kept records is found by its landing page once, then recorded and kept. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aDraftBegunBeforeRecordsIsAdoptedRatherThanDuplicated(boolean fullId) throws Exception {
     String source = newSource();
     String legacy = PREFIX + "/lega-cy23";
-    dataCite.hold(legacy, "draft", landingPage(source), "A draft begun before records");
+    dataCite.hold(legacy, "draft", fullId ? fullIdLandingPage(source) : landingPage(source),
+        "A draft begun before records");
 
     Response start = resource().createDOIStart(source);
     assertEquals(TextNode.valueOf(legacy), entity(start).get("draftDoi"));
