@@ -41,6 +41,7 @@ import jakarta.ws.rs.core.Response;
 import javax.net.ssl.SSLSession;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpHeaders;
@@ -97,13 +98,16 @@ class DataCiteDoiRoutesTest {
   private static final String SOURCE_UUID = "8bc64ab5-df6b-48c8-8c61-6c016245918e";
   private static final String SOURCE_ID = "https://repo.metadatacenter.org/template-instances/" + SOURCE_UUID;
   private static final String OPENVIEW_URL = OPENVIEW_BASE + "template-instances/" + SOURCE_UUID;
+  private static final String FULL_ID_URL = OPENVIEW_BASE + "template-instances/"
+      + URLEncoder.encode(SOURCE_ID, StandardCharsets.UTF_8);
   private static final String DRAFT_DOI = PREFIX + "/draft-0001";
   private static final String NEW_SUFFIX = "new-0001";
   private static final String NEW_DOI = PREFIX + "/" + NEW_SUFFIX;
 
   private static final ObjectNode DATACITE_TEMPLATE = DataCiteFixtures.templateDocument();
   private static final ObjectNode SOURCE_ARTIFACT = JsonMapper.STRICT_MAPPER.createObjectNode()
-      .put("@id", SOURCE_ID).put("schema:name", "Source instance");
+      .put("@id", SOURCE_ID).put("schema:name", "Source instance").put("schema:isBasedOn", TEMPLATE_ID)
+      .set("@context", JsonMapper.STRICT_MAPPER.createObjectNode());
 
   private enum DataCiteCall { DRAFT_LOOKUP, METADATA_READ, CREATE, UPDATE }
 
@@ -117,6 +121,7 @@ class DataCiteDoiRoutesTest {
   private final Map<DataCiteCall, Reply> dataCiteReplies = new EnumMap<>(DataCiteCall.class);
   private final List<SentToDataCite> sentToDataCite = new CopyOnWriteArrayList<>();
   private final List<String> sentToResource = new CopyOnWriteArrayList<>();
+  private String attachmentValidationReply;
   private String validationReply = "{\"validates\":\"true\"}";
   private String templateReply = DATACITE_TEMPLATE.toString();
   private String sourceReply = SOURCE_ARTIFACT.toString();
@@ -139,13 +144,17 @@ class DataCiteDoiRoutesTest {
       // Read the whole request before answering. A validation request carries the DataCite template,
       // and a reply sent while the client is still writing it closes the connection under the client,
       // which fails as a broken pipe wherever the socket buffers are smaller than the template.
-      exchange.getRequestBody().readAllBytes();
+      byte[] requestBody = exchange.getRequestBody().readAllBytes();
       String path = exchange.getRequestURI().getPath();
       String reply;
       int status = 200;
       if (path.startsWith("/artifact-validations/")) {
         sentToResource.add("validate");
-        reply = validationReply;
+        JsonNode candidate = JsonMapper.STRICT_MAPPER.readTree(requestBody).path("instance");
+        reply = attachmentValidationReply != null && SOURCE_ID.equals(candidate.path("@id").asText())
+            && "@nest".equals(candidate.at("/@context/_annotations").asText())
+            && candidate.path("_annotations").has(ModelNodeNames.DATACITE_DOI_URI)
+            ? attachmentValidationReply : validationReply;
       } else if (path.equals("/templates/" + TEMPLATE_ID)) {
         sentToResource.add("read template");
         reply = templateReply;
@@ -490,6 +499,16 @@ class DataCiteDoiRoutesTest {
     assertEquals("DataCite", error.parameters.get("upstreamService"));
     assertEquals(JsonMapper.STRICT_MAPPER.readTree(refused).path("errors"), error.objects.get("dataCiteErrors"));
     assertEquals(List.of(DataCiteCall.DRAFT_LOOKUP), calls());
+  }
+
+  @Test
+  void refusesPublicationWhenALegacyTemplateForbidsTheDoiAnnotation() throws Exception {
+    attachmentValidationReply = "{\"validates\":false}";
+    Response response = resource.createDoiRegistration(registration("publish"));
+    assertEquals(400, response.getStatus());
+    assertEquals(List.of("read source", "read template", "validate", "read template", "validate"), sentToResource);
+    assertTrue(calls().isEmpty());
+    assertTrue(registrations.find(SOURCE_ID).isEmpty());
   }
 
   @Test
@@ -937,10 +956,12 @@ class DataCiteDoiRoutesTest {
   }
 
   /** A recorded draft is read from DataCite by its identifier, which no search index delays. */
-  @Test
-  void opensTheFormOnTheRecordedDraftByItsIdentifier() throws Exception {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void opensTheFormOnTheRecordedDraftByItsIdentifier(boolean fullId) throws Exception {
     registrations.put(new DoiRegistration(SOURCE_ID, DRAFT_DOI, DoiRegistrationState.DRAFT, null, List.of()));
-    dataCiteReplies.put(DataCiteCall.METADATA_READ, new Reply(200, heldDraft()));
+    dataCiteReplies.put(DataCiteCall.METADATA_READ, new Reply(200,
+        heldDraft().replace(OPENVIEW_URL, fullId ? FULL_ID_URL : OPENVIEW_URL)));
 
     Response response = resource.createDOIStart(SOURCE_ID);
 
@@ -1015,6 +1036,47 @@ class DataCiteDoiRoutesTest {
     assertEquals(List.of(DataCiteCall.METADATA_READ), calls());
   }
 
+  @Test
+  void aRecordedDoiForADifferentFullIdIsNotResumed() throws Exception {
+    registrations.put(new DoiRegistration(SOURCE_ID, DRAFT_DOI, DoiRegistrationState.DRAFT, null, List.of()));
+    String other = FULL_ID_URL.replace(SOURCE_UUID, "f2c2d19d-d94c-420e-80bd-77a9d65e5dc7");
+    dataCiteReplies.put(DataCiteCall.METADATA_READ, new Reply(200, heldDraft().replace(OPENVIEW_URL, other)));
+
+    Response response = resource.createDOIStart(SOURCE_ID);
+
+    assertEquals(200, response.getStatus());
+    assertNull(entity(response).get("draftDoi"));
+    assertEquals(List.of(DataCiteCall.METADATA_READ), calls());
+    verifyNoInteractions(annotationWriter);
+  }
+
+  @Test
+  void aDraftSearchSkipsOtherArtifactsAndMalformedLandingPages() throws Exception {
+    ObjectNode listing = (ObjectNode) JsonMapper.STRICT_MAPPER.readTree(draftLookup());
+    var entries = listing.withArray("data");
+    ObjectNode match = (ObjectNode) entries.remove(0);
+    for (String url : List.of(
+        FULL_ID_URL.replace("openview.", "other."),
+        FULL_ID_URL.replace("repo.metadatacenter.org", "repo.metadatacenter.net"),
+        FULL_ID_URL.replace("/template-instances/", "/templates/"),
+        FULL_ID_URL.replace("%2Ftemplate-instances%2F", "%2Ftemplates%2F"),
+        FULL_ID_URL.replace(SOURCE_UUID, "f2c2d19d-d94c-420e-80bd-77a9d65e5dc7"),
+        FULL_ID_URL.replace("%", "%25"),
+        FULL_ID_URL + "/other", FULL_ID_URL + "?id=other", FULL_ID_URL + "#other", OPENVIEW_URL + "/")) {
+      entries.addObject().putObject("attributes").put("state", "draft").put("doi", NEW_DOI).put("url", url);
+    }
+    entries.addObject().putObject("attributes").put("state", "draft").put("doi", NEW_DOI);
+    match.withObject("/attributes").put("url", FULL_ID_URL);
+    entries.add(match);
+    dataCiteReplies.put(DataCiteCall.DRAFT_LOOKUP, new Reply(200, listing.toString()));
+
+    Response response = resource.createDOIStart(SOURCE_ID);
+
+    assertEquals(200, response.getStatus());
+    assertEquals(TextNode.valueOf(DRAFT_DOI), entity(response).get("draftDoi"));
+    assertEquals(List.of(DataCiteCall.DRAFT_LOOKUP), calls());
+  }
+
   /** A findable DOI cannot go back to draft, so one DataCite lists for the landing page is not resumed. */
   @Test
   void aFindableDoiForTheLandingPageIsNotTakenForADraft() throws Exception {
@@ -1062,7 +1124,9 @@ class DataCiteDoiRoutesTest {
     assertTrue(query.contains("client-id=cedar.test"), query);
     assertTrue(query.contains("state=draft"), query);
     assertTrue(query.contains("query=publisher:CEDAR"), query);
-    assertTrue(query.contains("url:%22" + URLEncoder.encode(OPENVIEW_URL, StandardCharsets.UTF_8) + "%22"), query);
+    String decoded = URLDecoder.decode(query, StandardCharsets.UTF_8);
+    assertTrue(decoded.contains("publisher:CEDAR AND (url:\"%s\" OR url:\"%s\")".formatted(OPENVIEW_URL, FULL_ID_URL)),
+        decoded);
   }
 
   // Fixtures

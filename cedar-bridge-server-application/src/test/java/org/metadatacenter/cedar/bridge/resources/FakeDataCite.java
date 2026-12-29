@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -231,11 +230,11 @@ final class FakeDataCite implements AutoCloseable {
 
   private Reply list(String query) {
     String decoded = URLDecoder.decode(query, StandardCharsets.UTF_8);
-    Matcher landingPage = LANDING_PAGE.matcher(decoded);
+    List<String> landingPages = LANDING_PAGE.matcher(decoded).results().map(match -> match.group(1)).toList();
     boolean drafts = decoded.contains("state=draft");
     ArrayNode data = JsonMapper.STRICT_MAPPER.createArrayNode();
     for (ObjectNode attributes : held.values()) {
-      boolean listed = landingPage.find(0) && landingPage.group(1).equals(attributes.path("url").asText())
+      boolean listed = landingPages.contains(attributes.path("url").asText())
           && (!drafts || "draft".equals(attributes.path("state").asText()));
       if (listed) {
         data.add(entry(attributes));

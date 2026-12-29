@@ -17,13 +17,22 @@ import org.neo4j.harness.Neo4jBuilders;
 public final class ScratchNeo4j {
 
   private static Neo4j neo4j;
+  private static Driver driver;
 
   private ScratchNeo4j() {
   }
 
-  /** A new driver for the shared graph. The caller closes it. */
+  /**
+   * The driver for the shared graph. It stays open until the JVM exits, so a caller never closes it.
+   * One driver per test stopped a build on macOS on 2026-12-26: closing a driver stops its network
+   * threads and waits for them without a limit, and one of them never returned from the system call it
+   * ends with.
+   */
   public static synchronized Driver driver() {
-    return GraphDatabase.driver(harness().boltURI(), AuthTokens.none());
+    if (driver == null) {
+      driver = GraphDatabase.driver(harness().boltURI(), AuthTokens.none());
+    }
+    return driver;
   }
 
   /** Deletes every node, and leaves the constraints in place. */

@@ -11,6 +11,7 @@ import org.metadatacenter.artifacts.model.reader.JsonArtifactReader;
 import org.metadatacenter.cedar.bridge.resource.datacite.CedarInstanceParser;
 import org.metadatacenter.cedar.bridge.resource.datacite.DataCiteInstanceValidationException;
 import org.metadatacenter.cedar.bridge.resource.datacite.DataciteConstants;
+import org.metadatacenter.cedar.bridge.resource.datacite.GenerateOpenViewUrl;
 import org.metadatacenter.cedar.bridge.resource.datacite.form.DataCiteRelatedIdentifier;
 import org.metadatacenter.cedar.bridge.resource.datacite.form.DataCiteSchema;
 import org.metadatacenter.config.CedarConfig;
@@ -196,6 +197,20 @@ class CedarInstanceParserTest {
     assertEquals("dois", schema.getData().getType());
     assertEquals(PREFIX, schema.getData().getAttributes().getPrefix());
     assertEquals(DataciteConstants.PUBLISHER, schema.getData().getAttributes().getPublisher());
+  }
+
+  @Test
+  void templateLookupIncludesTheFullIriButNewRegistrationsUseTheShortAddress() {
+    String uuid = "8bc64ab5-df6b-48c8-8c61-6c016245918e";
+    String template = REPOSITORY_BASE + "templates/" + uuid;
+    String current = OPENVIEW_BASE + "templates/" + uuid;
+    String original = OPENVIEW_BASE + "templates/https%3A%2F%2Frepo.metadatacenter.org%2Ftemplates%2F" + uuid;
+    CedarConfig config = config(PREFIX);
+
+    assertEquals(List.of(current, original), GenerateOpenViewUrl.landingPages(template, config));
+    assertEquals(current, GenerateOpenViewUrl.getOpenViewUrl(template, config));
+    assertEquals(List.of(original.replace(".org%2F", ".net%2F")),
+        GenerateOpenViewUrl.landingPages(template.replace(".org/", ".net/"), config));
   }
 
   /** The landing page DataCite will resolve the DOI to. A wrong one is a dead DOI. */
