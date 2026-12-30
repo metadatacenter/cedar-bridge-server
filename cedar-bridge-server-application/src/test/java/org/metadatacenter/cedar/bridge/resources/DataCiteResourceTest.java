@@ -221,14 +221,73 @@ class DataCiteResourceTest extends AbstractDoiWorkflowTest {
     assertNull(resourceServer.carriedDoi(source));
   }
 
-  /** A DOI DataCite does not hold is a not found the caller can act on, with DataCite's errors. */
+  /** An unowned DOI is refused with 404 before DataCite is ever contacted. */
+  @Test
+  void anUnownedDoiIsRefusedWithoutContactingDataCite() throws Exception {
+    Response response = resource().getDOIMetadata("https://doi.org/" + PREFIX + "/zzzz-zz00");
+
+    assertEquals(404, response.getStatus());
+    CedarError error = assertInstanceOf(CedarError.class, response.getEntity());
+    assertEquals(CedarErrorKey.RESOURCE_NOT_FOUND.getValue(), error.errorKey);
+    assertTrue(dataCite.calls().isEmpty(), "DataCite must never be contacted for an unowned DOI");
+  }
+
+  /** A signed-in caller without read access to a minted DOI's artifact is refused with 403 without calling DataCite. */
+  @Test
+  void aCallerWithoutReadAccessToTheArtifactIsRefusedWithoutContactingDataCite() throws Exception {
+    String source = newSource();
+    String doi = doiOf(resource().createDOI(source, "draft", metadata("required-only")));
+    int callsBefore = dataCite.calls().size();
+
+    org.mockito.Mockito.when(permissionSession.userHasCapability(org.mockito.ArgumentMatchers.any(),
+        org.mockito.ArgumentMatchers.eq(org.metadatacenter.server.security.model.permission.resource.ResourceCapability.READ_RESOURCE)))
+        .thenReturn(false);
+
+    Response response = resource().getDOIMetadata("https://doi.org/" + doi);
+
+    assertEquals(403, response.getStatus());
+    CedarError error = assertInstanceOf(CedarError.class, response.getEntity());
+    assertEquals(CedarErrorKey.NO_READ_ACCESS_TO_ARTIFACT.getValue(), error.errorKey);
+    assertEquals(callsBefore, dataCite.calls().size(), "DataCite must never be contacted for an unauthorized caller");
+  }
+
+  /** A registered DOI belonging to a readable artifact that DataCite no longer holds is a 404 with DataCite's errors. */
   @Test
   void aDoiDataCiteDoesNotHoldIsANotFound() throws Exception {
-    Response response = resource().getDOIMetadata("https://doi.org/" + PREFIX + "/zzzz-zz00");
+    String source = newSource();
+    String doi = doiOf(resource().createDOI(source, "draft", metadata("required-only")));
+    dataCite.forget(doi);
+
+    Response response = resource().getDOIMetadata("https://doi.org/" + doi);
 
     assertEquals(404, response.getStatus());
     CedarError error = assertInstanceOf(CedarError.class, response.getEntity());
     assertEquals(CedarErrorKey.UPSTREAM_SERVER_ERROR.getValue(), error.errorKey);
     assertInstanceOf(JsonNode.class, error.objects.get("dataCiteErrors"));
+  }
+
+  /** A historical DOI recorded only on a Neo4j Artifact node is resolved and gated on read permission. */
+  @Test
+  void aHistoricalArtifactNodeDoiIsAuthorizedOnReadPermission() throws Exception {
+    String source = newSource();
+    String historicalDoi = PREFIX + "/hist-9999";
+    dataCite.hold(historicalDoi, "findable", landingPage(source), "Historical artifact DOI");
+    try (var session = org.metadatacenter.cedar.bridge.ScratchNeo4j.driver().session()) {
+      session.run("CREATE (:Artifact:Instance {`@id`: $id, doi: $doi})",
+          java.util.Map.of("id", source, "doi", "https://doi.org/" + historicalDoi)).consume();
+    }
+
+    Response allowed = resource().getDOIMetadata("https://doi.org/" + historicalDoi);
+    assertEquals(200, allowed.getStatus());
+    assertEquals(historicalDoi, ((JsonNode) allowed.getEntity()).at("/data/id").asText());
+
+    int callsBefore = dataCite.calls().size();
+    org.mockito.Mockito.when(permissionSession.userHasCapability(org.mockito.ArgumentMatchers.any(),
+        org.mockito.ArgumentMatchers.eq(org.metadatacenter.server.security.model.permission.resource.ResourceCapability.READ_RESOURCE)))
+        .thenReturn(false);
+
+    Response refused = resource().getDOIMetadata("https://doi.org/" + historicalDoi);
+    assertEquals(403, refused.getStatus());
+    assertEquals(callsBefore, dataCite.calls().size());
   }
 }

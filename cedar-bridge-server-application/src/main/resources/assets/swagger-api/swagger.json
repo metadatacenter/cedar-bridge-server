@@ -1,7 +1,7 @@
 {
   "openapi" : "3.0.1",
   "info" : {
-    "description" : "Better Metadata - Better Science\n\nFolders and artifacts use type-qualified selectors: `folders/<uuid>`, `templates/<uuid>`,\n`template-elements/<uuid>`, `template-fields/<uuid>`, or `template-instances/<uuid>`.\nTyped routes include the type once, for example `/templates/<uuid>`. Query parameters and\ncommand-body selectors retain the type, including folder parameters. Percent-encoded full\nIRIs remain accepted for compatibility. Stored document identities and references remain\nfull IRIs; legacy repository hosts must remain absolute until their data is migrated.\n\nThe bridge server is CEDAR's connection to registries outside it. It mints DOIs through DataCite\nso a CEDAR artifact can be cited, and it resolves and searches identifiers held by seven external\nauthorities: DOI, NIH grants, ORCID, CompTox, PubMed, ROR and RRID.\n\nAn upstream refusal is answered in the shared error body with the key `upstreamServerError`,\nrather than flattened into a 500. Its parameters name the upstream service and the status it\nanswered, and its objects carry what it answered. A refusal keeps the upstream status, except that\nDataCite or an external registry failing, refusing this deployment's credentials or access, or\nlimiting its requests answers 502, as does an upstream answer that is neither a success nor a\nrefusal. The external-authority routes, which take no credentials, therefore never answer 401.\n\nAn external-authority search pages by `limit` and `offset`. The limit defaults to 100 and may be\nat most 500; a larger one is refused with 400, as is a request that sends `page` or `pageSize`.\nA page carries CEDAR's paging envelope, `request`, `totalCount`, `currentOffset` and `paging`,\nwith two variations. Its rows are held in `results`, keyed by term IRI, rather than in a list.\nROR and NIH RePORTER cannot report an exact total, so their pages carry `countCapped` as true,\n`totalCount` is a lower bound, and there is no `last` link.\n",
+    "description" : "Better Metadata - Better Science\n\nFolders and artifacts use type-qualified selectors: `folders/<uuid>`, `templates/<uuid>`,\n`template-elements/<uuid>`, `template-fields/<uuid>`, or `template-instances/<uuid>`.\nTyped routes include the type once, for example `/templates/<uuid>`. Query parameters and\ncommand-body selectors retain the type, including folder parameters. Percent-encoded full\nIRIs remain accepted for compatibility. Stored document identities and references remain\nfull IRIs; legacy repository hosts must remain absolute until their data is migrated.\n\nThe bridge server is CEDAR's connection to registries outside it. It mints DOIs through DataCite\nso a CEDAR artifact can be cited, and it resolves and searches identifiers held by seven external\nauthorities: DOI, NIH grants, ORCID, CompTox (pinned `PFASSTRUCTV6` list), PubMed, ROR and RRID.\n\nAn upstream refusal is answered in the shared error body with the key `upstreamServerError`,\nrather than flattened into a 500. Its parameters name the upstream service and the status it\nanswered, and its objects carry what it answered. A refusal keeps the upstream status, except that\nDataCite or an external registry failing, refusing this deployment's credentials or access, or\nlimiting its requests answers 502, as does an upstream answer that is neither a success nor a\nrefusal. The external-authority routes, which take no credentials, therefore never answer 401.\n\nAn external-authority search pages by `limit` and `offset`. The limit defaults to 100 and may be\nat most 500; a larger one is refused with 400, as is a request that sends `page` or `pageSize`.\nA page carries CEDAR's paging envelope, `request`, `totalCount`, `currentOffset` and `paging`,\nwith two variations. Its rows are held in `results`, keyed by term IRI, rather than in a list.\nROR and NIH RePORTER cannot report an exact total, so their pages carry `countCapped` as true,\n`totalCount` is a lower bound, and there is no `last` link.\n",
     "title" : "CEDAR Bridge Server API",
     "version" : "3.0.16-SNAPSHOT"
   },
@@ -159,7 +159,7 @@
     },
     "/datacite/doi-metadata/{id}" : {
       "get" : {
-        "description" : "Fetch what DataCite holds for a DOI, including affiliation detail. A refusal of the request itself keeps DataCite's status, so a DOI DataCite does not know is a 404. Every refusal DataCite makes is answered in the shared error body (upstreamServerError), with DataCite's own errors in objects.dataCiteErrors and its status in parameters.upstreamStatusCode. DataCite integration can be switched off by configuration, and every route here answers 400 when it is.",
+        "description" : "Fetch what DataCite holds for a DOI belonging to a CEDAR artifact, including affiliation detail. Because the request spends the deployment's DataCite repository credentials, the DOI must belong to a CEDAR artifact and the signed-in caller must hold read permission on that artifact; unowned DOIs and unreadable artifacts are refused without contacting DataCite. A refusal of the request itself keeps DataCite's status, so a registered DOI DataCite no longer holds is a 404. Every refusal DataCite makes is answered in the shared error body (upstreamServerError), with DataCite's own errors in objects.dataCiteErrors and its status in parameters.upstreamStatusCode. DataCite integration can be switched off by configuration, and every route here answers 400 when it is.",
         "operationId" : "getDOIMetadata",
         "parameters" : [ {
           "description" : "The DOI, as its resolver URL or as the DOI itself. A resolver URL may carry no query or fragment, and no segment of the DOI may be a single or a double dot. Examples: https://doi.org/10.82658/abcd-1234, 10.82658/abcd-1234",
@@ -201,6 +201,16 @@
             },
             "description" : "The request carries no valid credentials"
           },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "The caller does not have read permission on the CEDAR artifact associated with this DOI (noReadAccessToArtifact)"
+          },
           "404" : {
             "content" : {
               "application/json" : {
@@ -209,7 +219,7 @@
                 }
               }
             },
-            "description" : "DataCite holds no such DOI (upstreamServerError). The body's objects.dataCiteErrors holds DataCite's errors."
+            "description" : "No CEDAR artifact is associated with this DOI (resourceNotFound), or DataCite holds no such DOI (upstreamServerError, with DataCite's errors in objects.dataCiteErrors)."
           },
           "406" : {
             "content" : {
@@ -428,7 +438,7 @@
         "description" : "These routes take no credentials. Neither builds a request context, so anyone who can reach this host can use them, and three of the seven authorities behind them spend credentials the deployment holds. Recorded here because a spec that claimed otherwise would be worse than one that says so. Search one external authority for entries matching a name, and return them with the paging that produced them. A registry's refusal is answered in the shared error body (upstreamServerError), with the registry's status in parameters.upstreamStatusCode, the registry in parameters.upstreamService, and the authority's answer in objects.authorityAnswer, where `found` is false. A refusal of the request itself keeps the registry's status, which may be one not listed below, such as 409. A registry that refuses this deployment's access (401 or 403), limits its requests (429) or fails (5xx) is a 502, since the caller can do nothing about it. So is a status that is neither 200 nor an error, such as a redirect. These routes therefore never answer 401. A registry that does not answer is a 503, and one whose answer cannot be read is a 502. An authority that has not finished loading answers 503 with Retry-After rather than an empty result.",
         "operationId" : "searchByName",
         "parameters" : [ {
-          "description" : "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox`, `pmid`, `ror`, `rrid`. A segment no authority is registered under answers 404 naming the ones that are.",
+          "description" : "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox` (EPA CompTox `PFASSTRUCTV6`), `pmid`, `ror`, `rrid`. A segment no authority is registered under answers 404 naming the ones that are.",
           "in" : "path",
           "name" : "authority",
           "required" : true,
@@ -633,7 +643,7 @@
         "description" : "These routes take no credentials. Neither builds a request context, so anyone who can reach this host can use them, and three of the seven authorities behind them spend credentials the deployment holds. Recorded here because a spec that claimed otherwise would be worse than one that says so. Look one identifier up in an external authority and return what it holds, with `found` saying whether it resolved and `requestedId` echoing what was asked. A registry's refusal is answered in the shared error body (upstreamServerError), with the registry's status in parameters.upstreamStatusCode, the registry in parameters.upstreamService, and the authority's answer in objects.authorityAnswer, where `found` is false and `requestedId` echoes what was asked. A refusal of the request itself keeps the registry's status, which may be one not listed below, such as 409. A registry that refuses this deployment's access (401 or 403), limits its requests (429) or fails (5xx) is a 502, since the caller can do nothing about it. So is a status that is neither 200 nor an error, such as a redirect. These routes therefore never answer 401. A failed lookup is a 502, so it is never reported as an identifier the registry does not hold. A registry that does not answer is a 503, and one whose answer cannot be read is a 502. This path and the search path both match two segments; the literal `search-by-name` wins, so no authority can have an entry by that name.",
         "operationId" : "details",
         "parameters" : [ {
-          "description" : "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox`, `pmid`, `ror`, `rrid`. A segment no authority is registered under answers 404 naming the ones that are.",
+          "description" : "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox` (EPA CompTox `PFASSTRUCTV6`), `pmid`, `ror`, `rrid`. A segment no authority is registered under answers 404 naming the ones that are.",
           "in" : "path",
           "name" : "authority",
           "required" : true,

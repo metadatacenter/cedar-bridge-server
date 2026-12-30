@@ -77,6 +77,7 @@ abstract class AbstractDoiWorkflowTest {
   FakeResourceServer resourceServer;
   CedarConfig config;
   CedarRequestContext context;
+  ResourcePermissionServiceSession permissionSession;
   private CedarDataServices dataServices;
   private Supplier<String> suffixes;
 
@@ -108,11 +109,12 @@ abstract class AbstractDoiWorkflowTest {
     when(context.requireCedarUser()).thenCallRealMethod();
 
     dataServices = mock(CedarDataServices.class);
-    ResourcePermissionServiceSession permissionSession = mock(ResourcePermissionServiceSession.class);
+    permissionSession = mock(ResourcePermissionServiceSession.class);
     FolderServiceSession folderSession = mock(FolderServiceSession.class);
     FolderServerArtifact folderArtifact = mock(FolderServerArtifact.class);
     when(dataServices.getResourcePermissionServiceSession(context)).thenReturn(permissionSession);
     when(dataServices.getFolderServiceSession(context)).thenReturn(folderSession);
+    when(permissionSession.userHasCapability(any(), eq(ResourceCapability.READ_RESOURCE))).thenReturn(true);
     when(permissionSession.userHasCapability(any(), eq(ResourceCapability.UPDATE_RESOURCE))).thenReturn(true);
     when(folderSession.findArtifactById(any())).thenReturn(folderArtifact);
     when(folderArtifact.isOpen()).thenReturn(true);

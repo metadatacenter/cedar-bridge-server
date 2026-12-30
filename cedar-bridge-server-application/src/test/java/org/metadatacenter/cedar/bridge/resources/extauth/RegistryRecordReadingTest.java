@@ -359,7 +359,7 @@ public class RegistryRecordReadingTest {
     assertTrue(substances.isLoaded());
     assertEquals(1001, substances.getSubstanceInfoByDtxsid().size());
     assertEquals("Substance DTXSID1000", substances.getSubstanceInfoByDtxsid().get("DTXSID1000").getPreferredName());
-    assertEquals("/ctx/chemical/list/chemicals/search/by-listname/PFASSTRUCTV5", RECEIVED.get(0).path());
+    assertEquals("/ctx/chemical/list/chemicals/search/by-listname/PFASSTRUCTV6", RECEIVED.get(0).path());
     assertEquals(List.of(1000, 1), RECEIVED.stream().filter(request -> request.method().equals("POST"))
         .map(request -> list(request.body()).size()).toList());
   }

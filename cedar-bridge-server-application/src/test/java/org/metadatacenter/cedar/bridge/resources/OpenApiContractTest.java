@@ -29,7 +29,11 @@ class OpenApiContractTest {
   void doiMetadataReadDocumentsEveryAnswer() throws IOException {
     JsonNode operation = readSpec().at("/paths/~1datacite~1doi-metadata~1{id}/get");
     assertAnswers(operation, "200", "#/components/schemas/DataCiteDoiMetadata",
-        "400", "401", "404", "406", "429", "500", "502", "503");
+        "400", "401", "403", "404", "406", "429", "500", "502", "503");
+    assertTrue(operation.at("/responses/403/description").asText().contains("noReadAccessToArtifact"),
+        operation.at("/responses/403").toString());
+    assertTrue(operation.at("/responses/404/description").asText().contains("resourceNotFound"),
+        operation.at("/responses/404").toString());
     assertTrue(operation.at("/responses/404/description").asText().contains("objects.dataCiteErrors"),
         operation.at("/responses/404").toString());
   }

@@ -146,4 +146,21 @@ abstract class DoiRegistrationStoreContract {
     assertEquals(new DoiRegistration(ARTIFACT, DOI, PUBLISHED, "published", List.of()), found);
     assertNull(restarted().find(ARTIFACT + "-other").orElse(null));
   }
+
+  @Test
+  void resolvesSourceArtifactIdByDoiCaseInsensitively() {
+    DoiRegistrationStore store = store();
+    assertTrue(store.findSourceArtifactIdByDoi(DOI).isEmpty());
+
+    store.claim(ARTIFACT, DOI, DRAFT, USER);
+
+    assertEquals(ARTIFACT, store.findSourceArtifactIdByDoi(DOI).orElseThrow());
+    assertEquals(ARTIFACT, store.findSourceArtifactIdByDoi(DOI.toUpperCase(java.util.Locale.ROOT)).orElseThrow());
+    assertEquals(ARTIFACT, restarted().findSourceArtifactIdByDoi(DOI).orElseThrow());
+    assertTrue(store.findSourceArtifactIdByDoi(OTHER_DOI).isEmpty());
+
+    store.reserveInstead(ARTIFACT, DOI, OTHER_DOI);
+    assertTrue(store.findSourceArtifactIdByDoi(DOI).isEmpty(), "superseded DOI is no longer owned");
+    assertEquals(ARTIFACT, store.findSourceArtifactIdByDoi(OTHER_DOI).orElseThrow());
+  }
 }

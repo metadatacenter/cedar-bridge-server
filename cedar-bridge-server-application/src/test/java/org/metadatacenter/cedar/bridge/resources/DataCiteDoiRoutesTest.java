@@ -133,6 +133,7 @@ class DataCiteDoiRoutesTest {
   private DataCiteHttpClient dataCiteClient;
   private CedarRequestContext context;
   private ResourcePermissionServiceSession permissionSession;
+  private FolderServiceSession folderSession;
   private DoiAnnotationWriter annotationWriter;
   private InMemoryDoiRegistrationStore registrations;
   private DataCiteResource resource;
@@ -201,10 +202,11 @@ class DataCiteDoiRoutesTest {
 
     dataServices = mock(CedarDataServices.class);
     permissionSession = mock(ResourcePermissionServiceSession.class);
-    FolderServiceSession folderSession = mock(FolderServiceSession.class);
+    folderSession = mock(FolderServiceSession.class);
     FolderServerArtifact folderArtifact = mock(FolderServerArtifact.class);
     when(dataServices.getResourcePermissionServiceSession(context)).thenReturn(permissionSession);
     when(dataServices.getFolderServiceSession(context)).thenReturn(folderSession);
+    when(permissionSession.userHasCapability(any(), eq(ResourceCapability.READ_RESOURCE))).thenReturn(true);
     when(permissionSession.userHasCapability(any(), eq(ResourceCapability.UPDATE_RESOURCE))).thenReturn(true);
     when(folderSession.findArtifactById(any())).thenReturn(folderArtifact);
     when(folderArtifact.isOpen()).thenReturn(true);
@@ -754,6 +756,9 @@ class DataCiteDoiRoutesTest {
 
   @Test
   void readsBackWhatDataCiteHoldsForADoi() throws Exception {
+    registrations.put(new DoiRegistration(SOURCE_ID, NEW_DOI, DoiRegistrationState.ATTACHED, null, List.of()));
+    // Read access alone is sufficient; write access is not required.
+    when(permissionSession.userHasCapability(any(), eq(ResourceCapability.UPDATE_RESOURCE))).thenReturn(false);
     String held = registered(NEW_DOI, "findable");
     dataCiteReplies.put(DataCiteCall.METADATA_READ, new Reply(200, held));
 
@@ -766,20 +771,72 @@ class DataCiteDoiRoutesTest {
   }
 
   /**
+   * A signed-in caller without read permission on the owning artifact is refused with 403 and
+   * DataCite is never contacted with the deployment's credentials.
+   */
+  @Test
+  void refusesMetadataReadWith403WhenCallerLacksReadAccessWithoutCallingDataCite() throws Exception {
+    registrations.put(new DoiRegistration(SOURCE_ID, NEW_DOI, DoiRegistrationState.DRAFT, null, List.of()));
+    when(permissionSession.userHasCapability(any(), eq(ResourceCapability.READ_RESOURCE))).thenReturn(false);
+
+    Response response = resource.getDOIMetadata("https://doi.org/" + NEW_DOI);
+
+    assertEquals(403, response.getStatus());
+    CedarError error = assertInstanceOf(CedarError.class, response.getEntity());
+    assertEquals(CedarErrorKey.NO_READ_ACCESS_TO_ARTIFACT.getValue(), error.errorKey);
+    assertEquals(SOURCE_ID, String.valueOf(error.parameters.get("resourceId")));
+    assertTrue(sentToDataCite.isEmpty(), "DataCite must never be contacted for an unauthorized caller");
+  }
+
+  /**
+   * A DOI that does not belong to any CEDAR artifact is refused with 404 before DataCite is asked,
+   * so no signed-in caller can spend the deployment's DataCite credential on arbitrary DOIs.
+   */
+  @Test
+  void refusesMetadataReadWith404ForUnownedDoiWithoutCallingDataCite() throws Exception {
+    Response response = resource.getDOIMetadata("https://doi.org/" + PREFIX + "/not-owned-by-cedar");
+
+    assertEquals(404, response.getStatus());
+    CedarError error = assertInstanceOf(CedarError.class, response.getEntity());
+    assertEquals(CedarErrorKey.RESOURCE_NOT_FOUND.getValue(), error.errorKey);
+    assertEquals(PREFIX + "/not-owned-by-cedar", error.parameters.get("doi"));
+    assertTrue(sentToDataCite.isEmpty(), "DataCite must never be contacted for an unowned DOI");
+  }
+
+  /**
+   * If a registration exists but the owning artifact has been deleted from the graph, the read is
+   * refused as 404 without contacting DataCite.
+   */
+  @Test
+  void refusesMetadataReadWith404WhenOwningArtifactNoLongerExists() throws Exception {
+    registrations.put(new DoiRegistration(SOURCE_ID, NEW_DOI, DoiRegistrationState.DRAFT, null, List.of()));
+    when(permissionSession.userHasCapability(any(), eq(ResourceCapability.READ_RESOURCE))).thenReturn(false);
+    when(folderSession.findArtifactById(any())).thenReturn(null);
+
+    Response response = resource.getDOIMetadata("https://doi.org/" + NEW_DOI);
+
+    assertEquals(404, response.getStatus());
+    CedarError error = assertInstanceOf(CedarError.class, response.getEntity());
+    assertEquals(CedarErrorKey.RESOURCE_NOT_FOUND.getValue(), error.errorKey);
+    assertTrue(sentToDataCite.isEmpty(), "DataCite must never be contacted when owning artifact is gone");
+  }
+
+  /**
    * The route takes a DOI as its resolver URL, whose path is decoded once as a URL's is, or as the DOI
    * itself, and asks DataCite for exactly that DOI. A character a path cannot carry as itself is
    * encoded, so a question mark in a DOI is part of the DOI rather than the start of a query.
    */
   @ParameterizedTest
   @CsvSource(delimiter = '|', value = {
-      "https://doi.org/10.5072/abcd-1234 | /10.5072/abcd-1234",
-      "http://doi.org/10.5072/abcd-1234  | /10.5072/abcd-1234",
-      "10.5072/abcd-1234                 | /10.5072/abcd-1234",
-      "doi:10.5072/abcd-1234             | /10.5072/abcd-1234",
-      "https://doi.org/10.5072/a%3Fb     | /10.5072/a%3Fb",
-      "10.5072/a?b=c                     | /10.5072/a%3Fb=c",
-      "10.5072/a#b                       | /10.5072/a%23b"})
-  void readsTheDoiTheCallerNamesInEitherForm(String named, String path) throws Exception {
+      "https://doi.org/10.5072/abcd-1234 | 10.5072/abcd-1234 | /10.5072/abcd-1234",
+      "http://doi.org/10.5072/abcd-1234  | 10.5072/abcd-1234 | /10.5072/abcd-1234",
+      "10.5072/abcd-1234                 | 10.5072/abcd-1234 | /10.5072/abcd-1234",
+      "doi:10.5072/abcd-1234             | 10.5072/abcd-1234 | /10.5072/abcd-1234",
+      "https://doi.org/10.5072/a%3Fb     | 10.5072/a?b       | /10.5072/a%3Fb",
+      "10.5072/a?b=c                     | 10.5072/a?b=c     | /10.5072/a%3Fb=c",
+      "10.5072/a#b                       | 10.5072/a#b       | /10.5072/a%23b"})
+  void readsTheDoiTheCallerNamesInEitherForm(String named, String normalizedDoi, String path) throws Exception {
+    registrations.put(new DoiRegistration(SOURCE_ID, normalizedDoi, DoiRegistrationState.ATTACHED, null, List.of()));
     dataCiteReplies.put(DataCiteCall.METADATA_READ, new Reply(200, registered(NEW_DOI, "findable")));
 
     Response response = resource.getDOIMetadata(named);
@@ -825,6 +882,7 @@ class DataCiteDoiRoutesTest {
    */
   @Test
   void refusesADataCiteAnswerTheModelCannotMapAsABadGateway() throws Exception {
+    registrations.put(new DoiRegistration(SOURCE_ID, NEW_DOI, DoiRegistrationState.ATTACHED, null, List.of()));
     dataCiteReplies.put(DataCiteCall.METADATA_READ, new Reply(200, """
         {"data": {"id": "%1$s", "type": "dois", "attributes": {"doi": "%1$s", "publicationYear": "not a year"}}}
         """.formatted(NEW_DOI)));
@@ -839,11 +897,13 @@ class DataCiteDoiRoutesTest {
   }
 
   /**
-   * A DOI DataCite does not know is a 404 the caller can act on. The answer is the shared error body,
-   * which carries DataCite's errors in objects.dataCiteErrors rather than relaying DataCite's own body.
+   * A registered DOI that DataCite no longer holds is a 404 the caller can act on. The answer is the
+   * shared error body, which carries DataCite's errors in objects.dataCiteErrors rather than relaying
+   * DataCite's own body.
    */
   @Test
   void answersADoiDataCiteDoesNotKnowInTheSharedErrorBody() throws Exception {
+    registrations.put(new DoiRegistration(SOURCE_ID, PREFIX + "/unknown", DoiRegistrationState.RESERVED, null, List.of()));
     String unknown = """
         {"errors": [{"status": "404", "title": "The resource you are looking for doesn't exist."}]}
         """;
@@ -858,6 +918,7 @@ class DataCiteDoiRoutesTest {
   @ParameterizedTest
   @ValueSource(ints = {401, 403, 429, 500, 502})
   void reportsDataCitesOwnFailureToReadADoiAsABadGateway(int status) throws Exception {
+    registrations.put(new DoiRegistration(SOURCE_ID, NEW_DOI, DoiRegistrationState.ATTACHED, null, List.of()));
     dataCiteReplies.put(DataCiteCall.METADATA_READ, new Reply(status, "{\"errors\": []}"));
 
     Response response = resource.getDOIMetadata("https://doi.org/" + NEW_DOI);

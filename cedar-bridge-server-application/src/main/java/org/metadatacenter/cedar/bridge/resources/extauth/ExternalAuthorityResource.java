@@ -195,7 +195,7 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
           content = @Content(schema = @Schema(implementation = CedarError.class)))
   })
   public Response searchByName(
-      @Parameter(description = "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox`, `pmid`, `ror`, `rrid`. A segment no authority is registered under answers 404 naming the ones that are.", required = true)
+      @Parameter(description = "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox` (EPA CompTox `PFASSTRUCTV6`), `pmid`, `ror`, `rrid`. A segment no authority is registered under answers 404 naming the ones that are.", required = true)
       @PathParam(PP_AUTHORITY) String segment,
       @Parameter(description = "The name to search for.")
       @QueryParam(QP_Q) String query,
@@ -279,7 +279,7 @@ public class ExternalAuthorityResource extends CedarMicroserviceResource {
           content = @Content(schema = @Schema(implementation = CedarError.class)))
   })
   public Response details(
-      @Parameter(description = "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox`, `pmid`, `ror`, `rrid`. A segment no authority is registered under answers 404 naming the ones that are.", required = true)
+      @Parameter(description = "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox` (EPA CompTox `PFASSTRUCTV6`), `pmid`, `ror`, `rrid`. A segment no authority is registered under answers 404 naming the ones that are.", required = true)
       @PathParam(PP_AUTHORITY) String segment,
       @Parameter(description = "The identifier to resolve, as that registry spells it.", required = true)
       @PathParam(PP_ID) String id) throws CedarException {

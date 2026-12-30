@@ -16,7 +16,7 @@ info:
 
     The bridge server is CEDAR's connection to registries outside it. It mints DOIs through DataCite
     so a CEDAR artifact can be cited, and it resolves and searches identifiers held by seven external
-    authorities: DOI, NIH grants, ORCID, CompTox, PubMed, ROR and RRID.
+    authorities: DOI, NIH grants, ORCID, CompTox (pinned `PFASSTRUCTV6` list), PubMed, ROR and RRID.
     
     An upstream refusal is answered in the shared error body with the key `upstreamServerError`,
     rather than flattened into a 500. Its parameters name the upstream service and the status it

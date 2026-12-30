@@ -82,4 +82,27 @@ public final class DoiEligibility {
     }
     return null;
   }
+
+  /**
+   * The refusal when the caller cannot read the CEDAR artifact associated with a DOI, or null when
+   * they can. Mirrors the resource server's existence-after-denial order: a missing artifact is a
+   * 404, while a present artifact the caller cannot read is a 403.
+   */
+  public @Nullable Response readRefusal(CedarRequestContext context, CedarArtifactId sourceArtifactId, String doi)
+      throws CedarException {
+    ResourcePermissionServiceSession permissionSession = dataServices.getResourcePermissionServiceSession(context);
+    if (permissionSession.userHasCapability(sourceArtifactId, ResourceCapability.READ_RESOURCE)) {
+      return null;
+    }
+    FolderServiceSession folderSession = dataServices.getFolderServiceSession(context);
+    if (folderSession.findArtifactById(sourceArtifactId) == null) {
+      return DoiResponses.doiNotOwned(doi);
+    }
+    return CedarResponse
+        .forbidden()
+        .errorKey(CedarErrorKey.NO_READ_ACCESS_TO_ARTIFACT)
+        .message("You do not have permission to read the artifact associated with this DOI")
+        .parameter(DataciteConstants.RESOURCE_ID, sourceArtifactId)
+        .build();
+  }
 }

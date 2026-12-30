@@ -50,4 +50,18 @@ class Neo4jDoiRegistrationStoreTest extends DoiRegistrationStoreContract {
       assertTrue(constraints.contains("cedar_doi_registration_source"), constraints.toString());
     }
   }
+
+  @Test
+  void resolvesHistoricalDoiAttachedDirectlyToAnArtifactNode() {
+    String historicalArtifact = "https://repo.metadatacenter.org/templates/11111111-2222-3333-4444-555555555555";
+    String historicalDoi = "10.5072/hist-0001";
+    try (Session session = ScratchNeo4j.driver().session()) {
+      session.run("CREATE (:Artifact:Template {`@id`: $id, doi: $doi})",
+          java.util.Map.of("id", historicalArtifact, "doi", "https://doi.org/" + historicalDoi)).consume();
+    }
+
+    assertEquals(historicalArtifact, store.findSourceArtifactIdByDoi(historicalDoi).orElseThrow());
+    assertEquals(historicalArtifact, store.findSourceArtifactIdByDoi("10.5072/HIST-0001").orElseThrow());
+    assertTrue(store.findSourceArtifactIdByDoi("10.5072/unowned-0001").isEmpty());
+  }
 }

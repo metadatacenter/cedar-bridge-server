@@ -9,6 +9,11 @@ import java.util.Base64;
 /**
  * How this deployment reaches DataCite, read once from the configuration.
  *
+ * <p>The endpoint URL comes from {@code bridge.dataCite.endpointUrl}
+ * ({@code CEDAR_DATACITE_API_ENDPOINT_URL}) without hardcoding DataCite's host or requiring TLS, so
+ * gated end-to-end suites can point the bridge at a local HTTP stand-in (such as
+ * {@code http://127.0.0.1:<port>/dois}) without altering production defaults.
+ *
  * <p>The repository credential is kept only as the header DataCite expects, and {@link #toString()}
  * leaves it out, so logging the settings cannot disclose it.
  */
@@ -24,12 +29,23 @@ final class DataCiteSettings {
   DataCiteSettings(boolean enabled, String endpointUrl, String repositoryId, String password, String templateId,
                    String prefix) {
     this.enabled = enabled;
-    this.endpointUrl = endpointUrl;
+    this.endpointUrl = normalizeEndpointUrl(endpointUrl);
     this.repositoryId = repositoryId;
     this.authorization = "Basic " + Base64.getEncoder().encodeToString(
         (repositoryId + ":" + password).getBytes(StandardCharsets.UTF_8));
     this.templateId = templateId;
     this.prefix = prefix;
+  }
+
+  private static String normalizeEndpointUrl(String endpointUrl) {
+    if (endpointUrl == null) {
+      return "";
+    }
+    String normalized = endpointUrl.trim();
+    while (normalized.endsWith("/")) {
+      normalized = normalized.substring(0, normalized.length() - 1);
+    }
+    return normalized;
   }
 
   static DataCiteSettings from(CedarConfig cedarConfig) {

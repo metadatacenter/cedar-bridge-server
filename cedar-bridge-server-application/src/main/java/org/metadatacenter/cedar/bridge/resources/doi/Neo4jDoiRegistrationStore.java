@@ -11,6 +11,7 @@ import org.neo4j.driver.Session;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -47,6 +48,36 @@ public final class Neo4jDoiRegistrationStore implements DoiRegistrationStore, Au
     try (Session session = driver.session()) {
       return session.executeRead(tx -> tx.run("MATCH (r:" + LABEL + " {sourceArtifactId: $id}) RETURN " + RECORD,
           Map.of("id", sourceArtifactId)).list().stream().findFirst().map(Neo4jDoiRegistrationStore::registration), GraphTransactionTimeouts.request());
+    }
+  }
+
+  @Override
+  public Optional<String> findSourceArtifactIdByDoi(String doi) {
+    ensureSchema();
+    String doiLower = doi.toLowerCase(Locale.ROOT);
+    List<String> artifactCandidates = List.of(
+        doiLower,
+        "https://doi.org/" + doiLower,
+        "http://doi.org/" + doiLower,
+        "doi:" + doiLower);
+    try (Session session = driver.session()) {
+      return session.executeRead(tx -> {
+        List<Record> registered = tx.run(
+            "MATCH (r:" + LABEL + ") WHERE toLower(r.doi) = $doiLower "
+                + "RETURN r.sourceArtifactId AS sourceArtifactId LIMIT 1",
+            Map.of("doiLower", doiLower)).list();
+        if (!registered.isEmpty()) {
+          return Optional.ofNullable(registered.get(0).get("sourceArtifactId").asString(null));
+        }
+        List<Record> historical = tx.run(
+            "MATCH (a:Artifact) WHERE a.doi IS NOT NULL AND toLower(a.doi) IN $candidates "
+                + "RETURN a.`@id` AS sourceArtifactId LIMIT 1",
+            Map.of("candidates", artifactCandidates)).list();
+        if (!historical.isEmpty()) {
+          return Optional.ofNullable(historical.get(0).get("sourceArtifactId").asString(null));
+        }
+        return Optional.empty();
+      }, GraphTransactionTimeouts.request());
     }
   }
 
@@ -134,6 +165,8 @@ public final class Neo4jDoiRegistrationStore implements DoiRegistrationStore, Au
         try (Session session = driver.session()) {
           session.run("CREATE CONSTRAINT cedar_doi_registration_source IF NOT EXISTS "
               + "FOR (r:" + LABEL + ") REQUIRE r.sourceArtifactId IS UNIQUE", GraphTransactionTimeouts.longRunning()).consume();
+          session.run("CREATE INDEX cedar_doi_registration_doi IF NOT EXISTS "
+              + "FOR (r:" + LABEL + ") ON (r.doi)", GraphTransactionTimeouts.longRunning()).consume();
         }
         schemaReady = true;
       }

@@ -12,7 +12,7 @@ info:
 
     The bridge server is CEDAR's connection to registries outside it. It mints DOIs through DataCite
     so a CEDAR artifact can be cited, and it resolves and searches identifiers held by seven external
-    authorities: DOI, NIH grants, ORCID, CompTox, PubMed, ROR and RRID.
+    authorities: DOI, NIH grants, ORCID, CompTox (pinned `PFASSTRUCTV6` list), PubMed, ROR and RRID.
 
     An upstream refusal is answered in the shared error body with the key `upstreamServerError`,
     rather than flattened into a 500. Its parameters name the upstream service and the status it
@@ -144,13 +144,17 @@ paths:
       - DOIs
   /datacite/doi-metadata/{id}:
     get:
-      description: "Fetch what DataCite holds for a DOI, including affiliation detail.\
-        \ A refusal of the request itself keeps DataCite's status, so a DOI DataCite\
-        \ does not know is a 404. Every refusal DataCite makes is answered in the\
-        \ shared error body (upstreamServerError), with DataCite's own errors in objects.dataCiteErrors\
-        \ and its status in parameters.upstreamStatusCode. DataCite integration can\
-        \ be switched off by configuration, and every route here answers 400 when\
-        \ it is."
+      description: "Fetch what DataCite holds for a DOI belonging to a CEDAR artifact,\
+        \ including affiliation detail. Because the request spends the deployment's\
+        \ DataCite repository credentials, the DOI must belong to a CEDAR artifact\
+        \ and the signed-in caller must hold read permission on that artifact; unowned\
+        \ DOIs and unreadable artifacts are refused without contacting DataCite. A\
+        \ refusal of the request itself keeps DataCite's status, so a registered DOI\
+        \ DataCite no longer holds is a 404. Every refusal DataCite makes is answered\
+        \ in the shared error body (upstreamServerError), with DataCite's own errors\
+        \ in objects.dataCiteErrors and its status in parameters.upstreamStatusCode.\
+        \ DataCite integration can be switched off by configuration, and every route\
+        \ here answers 400 when it is."
       operationId: getDOIMetadata
       parameters:
       - description: "The DOI, as its resolver URL or as the DOI itself. A resolver\
@@ -182,13 +186,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/CedarError"
           description: The request carries no valid credentials
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The caller does not have read permission on the CEDAR artifact
+            associated with this DOI (noReadAccessToArtifact)
         "404":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: DataCite holds no such DOI (upstreamServerError). The body's
-            objects.dataCiteErrors holds DataCite's errors.
+          description: "No CEDAR artifact is associated with this DOI (resourceNotFound),\
+            \ or DataCite holds no such DOI (upstreamServerError, with DataCite's\
+            \ errors in objects.dataCiteErrors)."
         "406":
           content:
             application/json:
@@ -379,9 +391,9 @@ paths:
         \ result."
       operationId: searchByName
       parameters:
-      - description: "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox`,\
-          \ `pmid`, `ror`, `rrid`. A segment no authority is registered under answers\
-          \ 404 naming the ones that are."
+      - description: "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox`\
+          \ (EPA CompTox `PFASSTRUCTV6`), `pmid`, `ror`, `rrid`. A segment no authority\
+          \ is registered under answers 404 naming the ones that are."
         in: path
         name: authority
         required: true
@@ -560,9 +572,9 @@ paths:
         \ that name."
       operationId: details
       parameters:
-      - description: "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox`,\
-          \ `pmid`, `ror`, `rrid`. A segment no authority is registered under answers\
-          \ 404 naming the ones that are."
+      - description: "Which registry to ask. One of `doi`, `nih-grant`, `orcid`, `comp-tox`\
+          \ (EPA CompTox `PFASSTRUCTV6`), `pmid`, `ror`, `rrid`. A segment no authority\
+          \ is registered under answers 404 naming the ones that are."
         in: path
         name: authority
         required: true

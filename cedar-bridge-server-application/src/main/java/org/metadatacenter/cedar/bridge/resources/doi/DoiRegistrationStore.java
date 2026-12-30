@@ -17,6 +17,15 @@ public interface DoiRegistrationStore {
   Optional<DoiRegistration> find(String sourceArtifactId);
 
   /**
+   * The source artifact identifier that owns the given DOI, if CEDAR holds a registration record
+   * (or an artifact node carrying that DOI) for it. Matching is case-insensitive, as DOIs are.
+   *
+   * @param doi the DOI without a resolver prefix, such as {@code 10.5072/abcd-1234}
+   * @return the owning source artifact's full identifier, or empty when no CEDAR artifact owns the DOI
+   */
+  Optional<String> findSourceArtifactIdByDoi(String doi);
+
+  /**
    * Records the DOI for the artifact, in the given state, unless a DOI is already recorded for it.
    *
    * @return the record that holds afterwards: this one, or the one recorded first, which a request

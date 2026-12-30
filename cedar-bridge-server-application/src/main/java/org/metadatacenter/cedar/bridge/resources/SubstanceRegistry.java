@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -30,7 +31,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Loads PFASSTRUCTV5 membership and minimal chemical details from the
+ * Loads {@code PFASSTRUCTV6} membership (~21,029 DTXSIDs) and minimal chemical details from the
  * EPA CTX Chemical API into an in-memory map keyed by DTXSID:
  *  1) GET list -> array of DTXSIDs
  *  2) POST batch -> array of detail objects (mapped to Substance)
@@ -47,9 +48,12 @@ public class SubstanceRegistry {
 
   private static final Logger log = LoggerFactory.getLogger(SubstanceRegistry.class);
 
-  /** Returns JSON array of DTXSIDs for the PFAS structure list (V5). */
+  /** Pinned versioned EPA CompTox PFAS structure list (never the floating {@code PFASSTRUCT} alias). */
+  public static final String PFASSTRUCT_LIST_NAME = "PFASSTRUCTV6";
+
+  /** Returns JSON array of DTXSIDs for the pinned PFAS structure list (V6). */
   private static final String PFASSTRUCT_URL_SUFFIX =
-      "chemical/list/chemicals/search/by-listname/PFASSTRUCTV5";
+      "chemical/list/chemicals/search/by-listname/" + PFASSTRUCT_LIST_NAME;
 
   /** Batch details by DTXSID (POST body: ["DTXSID...", ...]) */
   private static final String DTXSID_BATCH_LOOKUP_URL_SUFFIX =
@@ -207,46 +211,54 @@ public class SubstanceRegistry {
   }
 
   /**
-   * Loads PFASSTRUCTV5 into memory.
+   * Loads {@code PFASSTRUCTV6} into memory.
    * Step 1: GET list to retrieve all DTXSIDs.
    * Step 2: POST batches of DTXSIDs to fetch details (projection defaults to chemicaldetailstandard).
    *
    * <p>What is held changes only once every batch has arrived, so a load that fails leaves it serving.
    */
   public void loadSubstances() throws Exception {
-    final Map<String, Substance> substances = new LinkedHashMap<>();
     final Map<String, String> headers = new HashMap<>();
     headers.put("Accept", MediaType.APPLICATION_JSON);
     if (apiKey != null && !apiKey.isEmpty()) {
       headers.put("x-api-key", apiKey);
     }
 
-    // ---- 1) Fetch PFASSTRUCTV5 DTXSIDs ----
-    ClassicHttpResponse proxyResponse = ProxyUtil.proxyGet(pfasStructUrl, headers);
-    int statusCode = proxyResponse.getCode();
-    if (statusCode != HttpConstants.OK) {
-      throw new RuntimeException("Failed to fetch PFASSTRUCTV5 list from EPA CTX API: HTTP " + statusCode);
-    }
-
-    HttpEntity entity = proxyResponse.getEntity();
-    if (entity == null) {
-      throw new RuntimeException("PFASSTRUCTV5 response entity from EPA CTX API is null");
-    }
-
+    // ---- 1) Fetch PFASSTRUCTV6 DTXSIDs ----
     // The EPA CTX API owns these payloads and adds fields to them, so the reads take the tolerant
     // policy.
     ObjectMapper mapper = JsonMapper.TOLERANT_MAPPER;
-    String json = EntityUtils.toString(entity, CharEncoding.UTF_8);
-    List<String> dtxsids =
-        JsonMapper.TOLERANT_MAPPER.readValue(json, new TypeReference<List<String>>() {});
+    final List<String> dtxsids;
+    try (ClassicHttpResponse proxyResponse = ProxyUtil.proxyGet(pfasStructUrl, headers)) {
+      int statusCode = proxyResponse.getCode();
+      if (statusCode != HttpConstants.OK) {
+        throw new RuntimeException("Failed to fetch " + PFASSTRUCT_LIST_NAME + " list from EPA CTX API: HTTP " + statusCode);
+      }
+
+      HttpEntity entity = proxyResponse.getEntity();
+      if (entity == null) {
+        throw new RuntimeException(PFASSTRUCT_LIST_NAME + " response entity from EPA CTX API is null");
+      }
+
+      String json = EntityUtils.toString(entity, CharEncoding.UTF_8);
+      dtxsids = mapper.readValue(json, new TypeReference<List<String>>() {});
+    }
     if (dtxsids == null) {
-      throw new RuntimeException("PFASSTRUCTV5 response from EPA CTX API holds no list");
+      throw new RuntimeException(PFASSTRUCT_LIST_NAME + " response from EPA CTX API holds no list");
     }
 
-    if (cache != null && (new LinkedHashSet<>(dtxsids).size() != dtxsids.size()
-        || dtxsids.stream().anyMatch(id -> id == null || !DTXSID.matcher(id).matches()))) {
-      throw new IOException("Malformed CompTox identifier list");
+    Set<String> uniqueDtxsids = LinkedHashSet.newLinkedHashSet(dtxsids.size());
+    for (String id : dtxsids) {
+      if (cache != null && (id == null || !DTXSID.matcher(id).matches() || !uniqueDtxsids.add(id))) {
+        throw new IOException("Malformed CompTox identifier list");
+      }
+      if (cache == null) {
+        uniqueDtxsids.add(id);
+      }
     }
+
+    final Map<String, Substance> substances = LinkedHashMap.newLinkedHashMap(dtxsids.size());
+
     // ---- 2) Batch-lookup details for those DTXSIDs ----
     headers.put(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON);
 
@@ -254,26 +266,27 @@ public class SubstanceRegistry {
       List<String> batch = dtxsids.subList(i, Math.min(i + BATCH_SIZE, dtxsids.size()));
       String payloadJson = mapper.writeValueAsString(batch);
 
-      ClassicHttpResponse detailResponse = ProxyUtil.proxyPost(dtxsidBatchLookupUrl, headers, payloadJson);
-      int detailStatus = detailResponse.getCode();
+      final List<Substance> subs;
+      try (ClassicHttpResponse detailResponse = ProxyUtil.proxyPost(dtxsidBatchLookupUrl, headers, payloadJson)) {
+        int detailStatus = detailResponse.getCode();
 
-      // A batch that did not arrive fails the load, which the loader then retries. Skipping it
-      // counted a registry with none of its substances as loaded, and nothing asked again.
-      if (detailStatus != HttpConstants.OK) {
-        throw new RuntimeException("CompTox batch starting at " + i + " failed: HTTP " + detailStatus);
+        // A batch that did not arrive fails the load, which the loader then retries. Skipping it
+        // counted a registry with none of its substances as loaded, and nothing asked again.
+        if (detailStatus != HttpConstants.OK) {
+          throw new RuntimeException("CompTox batch starting at " + i + " failed: HTTP " + detailStatus);
+        }
+        log.info("CompTox batch starting at {} loaded.", i);
+
+        HttpEntity detailEntity = detailResponse.getEntity();
+        if (detailEntity == null) {
+          throw new RuntimeException("CompTox batch starting at " + i + " returned an empty response");
+        }
+
+        String detailJson = EntityUtils.toString(detailEntity, CharEncoding.UTF_8);
+
+        // Endpoint returns an array of detail objects; unknown fields ignored by the tolerant policy
+        subs = mapper.readValue(detailJson, new TypeReference<List<Substance>>() {});
       }
-      log.info("CompTox batch starting at {} loaded.", i);
-
-      HttpEntity detailEntity = detailResponse.getEntity();
-      if (detailEntity == null) {
-        throw new RuntimeException("CompTox batch starting at " + i + " returned an empty response");
-      }
-
-      String detailJson = EntityUtils.toString(detailEntity, CharEncoding.UTF_8);
-
-      // Endpoint returns an array of detail objects; unknown fields ignored by the tolerant policy
-      List<Substance> subs =
-          JsonMapper.TOLERANT_MAPPER.readValue(detailJson, new TypeReference<List<Substance>>() {});
       if (subs == null) {
         throw new RuntimeException("CompTox batch starting at " + i + " holds no list of details");
       }
@@ -281,19 +294,20 @@ public class SubstanceRegistry {
       if (cache != null && subs.size() != batch.size()) {
         throw new IOException("Incomplete CompTox detail batch");
       }
+      Set<String> batchSet = cache != null ? new HashSet<>(batch) : Set.of();
       for (Substance s : subs) {
         if (s == null || s.getDtxsid() == null) {
           if (cache != null) throw new IOException("Missing CompTox detail identifier");
           continue;
         }
-        if (cache != null && (substances.containsKey(s.getDtxsid()) || !batch.contains(s.getDtxsid()))) {
+        if (cache != null && (substances.containsKey(s.getDtxsid()) || !batchSet.contains(s.getDtxsid()))) {
           throw new IOException("Unexpected or duplicate CompTox detail identifier");
         }
         substances.put(s.getDtxsid(), s);
       }
     }
 
-    String defect = defectIn(new LinkedHashSet<>(dtxsids), substances);
+    String defect = defectIn(uniqueDtxsids, substances);
     if (defect != null) {
       if (cache != null) {
         throw new RuntimeException("The EPA CTX API's answer is incomplete: " + defect);

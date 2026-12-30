@@ -306,6 +306,45 @@ public class SubstanceRegistryCacheTest {
         + "; 2 consecutive failed attempts, last error: HTTP 503. Retrying in 2s", cached.getMessage());
   }
 
+  @Test
+  public void loadsCachesRestoresAndSearchesOverTwentyOneThousandPfasStructV6Substances() throws Exception {
+    int count = 21_500;
+    StringBuilder idList = new StringBuilder("[");
+    for (int i = 1; i <= count; i++) {
+      if (i > 1) {
+        idList.append(',');
+      }
+      idList.append("\"DTXSID").append(i).append('"');
+    }
+    idList.append(']');
+    list = ok(idList.toString());
+
+    SubstanceRegistry registry = loadAndStore();
+    assertEquals(count, registry.getSubstanceInfoByDtxsid().size());
+    assertEquals("Substance DTXSID21500", registry.getSubstanceInfoByDtxsid().get("DTXSID21500").getPreferredName());
+
+    SubstanceRegistry restarted = registry(cacheFile());
+    restarted.restoreFromCache();
+    assertTrue(restarted.isLoaded());
+    assertEquals(count, restarted.getSubstanceInfoByDtxsid().size());
+
+    var pfas = new org.metadatacenter.cedar.bridge.resources.extauth.PfasAuthority(restarted);
+    var search = pfas.search("DTXSID21500", 0, 10);
+    assertEquals(1L, search.totalCount());
+    assertTrue(search.results().containsKey("https://comptox.epa.gov/dashboard/chemical/details/DTXSID21500"));
+  }
+
+  @Test
+  public void rejectsRetiredPfasStructV5CacheAndReplacesWithPfasStructV6() throws Exception {
+    loadAndStore();
+    ObjectNode document = (ObjectNode) JsonMapper.STRICT_MAPPER.readTree(Files.readAllBytes(cacheFile()));
+    document.put("source", PREFIX + "chemical/list/chemicals/search/by-listname/PFASSTRUCTV5");
+    Files.write(cacheFile(), JsonMapper.STRICT_MAPPER.writeValueAsBytes(document));
+
+    assertIsNotServedAndTheNextLoadReplacesIt();
+    assertTrue(Files.readString(cacheFile()).contains("PFASSTRUCTV6"));
+  }
+
   // ---- helpers --------------------------------------------------------------------------------
 
   private Path cacheFile() {

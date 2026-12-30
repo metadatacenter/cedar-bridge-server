@@ -2,6 +2,7 @@ package org.metadatacenter.cedar.bridge.resources.doi;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -17,6 +18,15 @@ public final class InMemoryDoiRegistrationStore implements DoiRegistrationStore 
   @Override
   public Optional<DoiRegistration> find(String sourceArtifactId) {
     return Optional.ofNullable(records.get(sourceArtifactId));
+  }
+
+  @Override
+  public Optional<String> findSourceArtifactIdByDoi(String doi) {
+    String lower = doi.toLowerCase(Locale.ROOT);
+    return records.values().stream()
+        .filter(registration -> registration.doi().toLowerCase(Locale.ROOT).equals(lower))
+        .map(DoiRegistration::sourceArtifactId)
+        .findFirst();
   }
 
   @Override

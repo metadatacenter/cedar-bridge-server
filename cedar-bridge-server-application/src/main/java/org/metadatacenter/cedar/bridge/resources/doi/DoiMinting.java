@@ -136,11 +136,29 @@ public final class DoiMinting {
 
   // Reading a DOI's metadata
 
-  /** What DataCite holds for the DOI the caller names, as a resolver URL or as the DOI itself. */
-  public Response readMetadata(String doiIdUrl) {
+  /**
+   * What DataCite holds for the DOI the caller names, as a resolver URL or as the DOI itself.
+   *
+   * <p>The request spends the deployment's DataCite repository credential, so it is answered only when
+   * the DOI belongs to a CEDAR artifact and the caller holds read permission on that artifact. Unowned
+   * DOIs and unreadable artifacts are refused before DataCite is contacted.
+   */
+  public Response readMetadata(CedarRequestContext context, String doiIdUrl) throws CedarException {
     Optional<String> doi = doiNamed(doiIdUrl);
     if (doi.isEmpty()) {
       return DoiResponses.notADoi(doiIdUrl);
+    }
+    Optional<String> ownerId = registrations.findSourceArtifactIdByDoi(doi.get());
+    if (ownerId.isEmpty()) {
+      return DoiResponses.doiNotOwned(doi.get());
+    }
+    CedarArtifactId artifactId = resolveArtifactId(ownerId.get());
+    if (artifactId == null) {
+      return DoiResponses.doiNotOwned(doi.get());
+    }
+    Response refusal = eligibility.readRefusal(context, artifactId, doi.get());
+    if (refusal != null) {
+      return refusal;
     }
     try {
       Answer answer = dataCite.read(doi.get());
@@ -162,6 +180,15 @@ public final class DoiMinting {
     } catch (Exception e) {
       return CedarResponse.internalServerError().exception(e).build();
     }
+  }
+
+  private @Nullable CedarArtifactId resolveArtifactId(String sourceArtifactId) {
+    String id = cedarConfig.getLinkedDataUtil().resolveResourceId(sourceArtifactId);
+    CedarFQResourceId resourceId = CedarFQResourceId.build(id);
+    if (resourceId == null) {
+      return null;
+    }
+    return CedarArtifactId.build(id, resourceId.getType());
   }
 
   /**

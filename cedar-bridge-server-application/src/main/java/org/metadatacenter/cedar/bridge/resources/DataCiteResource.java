@@ -67,11 +67,15 @@ public class DataCiteResource extends CedarMicroserviceResource {
   @Timed
   @Path("/doi-metadata/{id}")
   @Operation(summary = "Get a DOI's metadata from DataCite",
-      description = "Fetch what DataCite holds for a DOI, including affiliation detail. A refusal of the "
-          + "request itself keeps DataCite's status, so a DOI DataCite does not know is a 404. Every refusal "
-          + "DataCite makes is answered in the shared error body (upstreamServerError), with DataCite's own errors in "
-          + "objects.dataCiteErrors and its status in parameters.upstreamStatusCode. DataCite integration can "
-          + "be switched off by configuration, and every route here answers 400 when it is.")
+      description = "Fetch what DataCite holds for a DOI belonging to a CEDAR artifact, including affiliation "
+          + "detail. Because the request spends the deployment's DataCite repository credentials, the DOI "
+          + "must belong to a CEDAR artifact and the signed-in caller must hold read permission on that "
+          + "artifact; unowned DOIs and unreadable artifacts are refused without contacting DataCite. "
+          + "A refusal of the request itself keeps DataCite's status, so a registered DOI DataCite no longer "
+          + "holds is a 404. Every refusal DataCite makes is answered in the shared error body "
+          + "(upstreamServerError), with DataCite's own errors in objects.dataCiteErrors and its status in "
+          + "parameters.upstreamStatusCode. DataCite integration can be switched off by configuration, and "
+          + "every route here answers 400 when it is.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "The DOI's metadata, as DataCite returned it",
           content = @Content(schema = @Schema(ref = "#/components/schemas/DataCiteDoiMetadata"))),
@@ -80,8 +84,12 @@ public class DataCiteResource extends CedarMicroserviceResource {
           content = @Content(schema = @Schema(implementation = CedarError.class))),
       @ApiResponse(responseCode = "401", description = UNAUTHORIZED,
           content = @Content(schema = @Schema(implementation = CedarError.class))),
-      @ApiResponse(responseCode = "404", description = "DataCite holds no such DOI (upstreamServerError). The "
-          + "body's objects.dataCiteErrors holds DataCite's errors.",
+      @ApiResponse(responseCode = "403", description = "The caller does not have read permission on the CEDAR "
+          + "artifact associated with this DOI (noReadAccessToArtifact)",
+          content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "404", description = "No CEDAR artifact is associated with this DOI "
+          + "(resourceNotFound), or DataCite holds no such DOI (upstreamServerError, with DataCite's errors in "
+          + "objects.dataCiteErrors).",
           content = @Content(schema = @Schema(implementation = CedarError.class))),
       @ApiResponse(responseCode = "406", description = NOT_ACCEPTABLE,
           content = @Content(schema = @Schema(implementation = CedarError.class))),
@@ -107,7 +115,7 @@ public class DataCiteResource extends CedarMicroserviceResource {
     if (disabled != null) {
       return disabled;
     }
-    return minting.readMetadata(doiIdUrl);
+    return minting.readMetadata(c, doiIdUrl);
   }
 
   @GET

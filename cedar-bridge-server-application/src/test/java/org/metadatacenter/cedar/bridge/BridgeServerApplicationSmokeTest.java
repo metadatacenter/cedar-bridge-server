@@ -104,7 +104,7 @@ public class BridgeServerApplicationSmokeTest {
     while (COMP_TOX_REQUESTS.isEmpty() && System.currentTimeMillis() < deadline) {
       Thread.sleep(20);
     }
-    Assertions.assertEquals(List.of("/chemical/list/chemicals/search/by-listname/PFASSTRUCTV5"), COMP_TOX_REQUESTS);
+    Assertions.assertEquals(List.of("/chemical/list/chemicals/search/by-listname/PFASSTRUCTV6"), COMP_TOX_REQUESTS);
   }
 
   @Test

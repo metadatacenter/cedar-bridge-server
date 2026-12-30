@@ -1,11 +1,15 @@
 package org.metadatacenter.cedar.bridge.resources;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.core.JsonGenerator;
 import org.jspecify.annotations.Nullable;
 import org.metadatacenter.util.json.JsonMapper;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.IOException;
-import java.nio.ByteBuffer;
+import java.io.InputStream;
+import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -62,14 +66,12 @@ final class SubstanceRegistryCache {
    * @throws IOException if the file cannot be read, came from another source or is incomplete
    */
   @Nullable Snapshot read(String expectedSource) throws IOException {
-    byte[] content;
-    try {
-      content = Files.readAllBytes(file);
+    Document document;
+    try (InputStream input = new BufferedInputStream(Files.newInputStream(file), 64 * 1024)) {
+      document = JsonMapper.STRICT_MAPPER.readValue(input, Document.class);
     } catch (NoSuchFileException e) {
       return null;
     }
-
-    Document document = JsonMapper.STRICT_MAPPER.readValue(content, Document.class);
     if (document == null || document.formatVersion() != FORMAT_VERSION) {
       throw new IOException("the CompTox cache is not in format " + FORMAT_VERSION);
     }
@@ -80,7 +82,7 @@ final class SubstanceRegistryCache {
       throw new IOException("the CompTox cache has no retrieval time or no substances");
     }
 
-    Map<String, Substance> substances = new LinkedHashMap<>();
+    Map<String, Substance> substances = LinkedHashMap.newLinkedHashMap(Math.max(0, document.substanceCount()));
     for (Substance substance : document.substances()) {
       String dtxsid = substance == null ? null : substance.getDtxsid();
       if (substance == null || dtxsid == null) {
@@ -109,9 +111,9 @@ final class SubstanceRegistryCache {
 
   /** Replaces the stored generation. On failure the one already stored is left as it was. */
   void write(Snapshot snapshot) throws IOException {
-    byte[] content = JsonMapper.STRICT_MAPPER.writeValueAsBytes(new Document(FORMAT_VERSION, snapshot.source(),
+    Document document = new Document(FORMAT_VERSION, snapshot.source(),
         snapshot.retrievedAt().toString(), snapshot.substances().size(),
-        new ArrayList<>(snapshot.substances().values())));
+        new ArrayList<>(snapshot.substances().values()));
 
     Path directory = file.getParent();
     if (directory == null) {
@@ -124,10 +126,11 @@ final class SubstanceRegistryCache {
     Path temporary = Files.createTempFile(directory, file.getFileName() + ".", ".tmp");
     try {
       try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
-        ByteBuffer remaining = ByteBuffer.wrap(content);
-        while (remaining.hasRemaining()) {
-          channel.write(remaining);
-        }
+        BufferedOutputStream out = new BufferedOutputStream(Channels.newOutputStream(channel), 64 * 1024);
+        JsonMapper.STRICT_MAPPER.writer()
+            .without(JsonGenerator.Feature.AUTO_CLOSE_TARGET)
+            .writeValue(out, document);
+        out.flush();
         // Without this, a crash after the rename could leave the new name on content never stored.
         channel.force(true);
       }

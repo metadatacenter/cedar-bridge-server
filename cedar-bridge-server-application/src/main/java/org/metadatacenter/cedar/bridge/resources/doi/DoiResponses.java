@@ -46,6 +46,15 @@ final class DoiResponses {
         .build();
   }
 
+  /** The refusal of a DOI that belongs to no CEDAR artifact, without spending DataCite credentials. */
+  static Response doiNotOwned(String doi) {
+    return CedarResponse.notFound()
+        .errorKey(CedarErrorKey.RESOURCE_NOT_FOUND)
+        .message("No CEDAR artifact is associated with this DOI")
+        .parameter(DataciteConstants.DOI, doi)
+        .build();
+  }
+
   static Response invalidState(String state) {
     return CedarResponse.badRequest()
         .errorKey(CedarErrorKey.INVALID_INPUT)

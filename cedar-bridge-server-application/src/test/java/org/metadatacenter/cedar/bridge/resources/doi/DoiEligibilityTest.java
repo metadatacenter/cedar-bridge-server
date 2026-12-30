@@ -104,6 +104,44 @@ class DoiEligibilityTest {
     verifyNoInteractions(permissionSession, folderSession);
   }
 
+  @Test
+  void allowsReadWhenCallerHoldsReadCapability() throws Exception {
+    when(permissionSession.userHasCapability(templateId, ResourceCapability.READ_RESOURCE)).thenReturn(true);
+
+    Response response = eligibility.readRefusal(context, templateId, "10.5072/read-1");
+
+    assertNull(response);
+    verifyNoInteractions(folderSession);
+  }
+
+  @Test
+  void forbidsReadWhenArtifactExistsAndCallerLacksReadCapability() throws Exception {
+    when(permissionSession.userHasCapability(templateId, ResourceCapability.READ_RESOURCE)).thenReturn(false);
+    when(dataServices.getFolderServiceSession(context)).thenReturn(folderSession);
+    when(folderSession.findArtifactById(templateId)).thenReturn(artifact);
+
+    Response response = eligibility.readRefusal(context, templateId, "10.5072/read-2");
+
+    assertEquals(Response.Status.FORBIDDEN.getStatusCode(), response.getStatus());
+    org.metadatacenter.util.http.CedarError error =
+        org.junit.jupiter.api.Assertions.assertInstanceOf(org.metadatacenter.util.http.CedarError.class, response.getEntity());
+    assertEquals(org.metadatacenter.error.CedarErrorKey.NO_READ_ACCESS_TO_ARTIFACT.getValue(), error.errorKey);
+  }
+
+  @Test
+  void returnsNotFoundWhenArtifactIsMissingAndCallerLacksReadCapability() throws Exception {
+    when(permissionSession.userHasCapability(templateId, ResourceCapability.READ_RESOURCE)).thenReturn(false);
+    when(dataServices.getFolderServiceSession(context)).thenReturn(folderSession);
+    when(folderSession.findArtifactById(templateId)).thenReturn(null);
+
+    Response response = eligibility.readRefusal(context, templateId, "10.5072/read-3");
+
+    assertEquals(Response.Status.NOT_FOUND.getStatusCode(), response.getStatus());
+    org.metadatacenter.util.http.CedarError error =
+        org.junit.jupiter.api.Assertions.assertInstanceOf(org.metadatacenter.util.http.CedarError.class, response.getEntity());
+    assertEquals(org.metadatacenter.error.CedarErrorKey.RESOURCE_NOT_FOUND.getValue(), error.errorKey);
+  }
+
   private void allowWriteAndReturnArtifact() throws Exception {
     when(permissionSession.userHasCapability(templateId, ResourceCapability.UPDATE_RESOURCE)).thenReturn(true);
     when(dataServices.getFolderServiceSession(context)).thenReturn(folderSession);
