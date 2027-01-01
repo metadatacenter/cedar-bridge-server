@@ -291,8 +291,7 @@ public class OrcidAuthority implements ExternalAuthority {
 
     RegistryReply reply = RegistryReply.get(url, additionalHeaders());
     if (!reply.ok()) {
-      throw RegistryReply.unreadable(new IOException("ORCID answered " + reply.status()
-          + " when asked for the record that shows its identifier prefix"));
+      throw reply.refusedDeployment(registryName(), "the request for a record that shows its identifier prefix");
     }
     JsonNode orcidIdentifier = reply.json().path("result").path(0).path("orcid-identifier");
 
@@ -346,8 +345,7 @@ public class OrcidAuthority implements ExternalAuthority {
 
     RegistryReply reply = RegistryReply.post(orcidTokenPrefix + ORCID_TOKEN_SUFFIX, headers, body);
     if (!reply.ok()) {
-      throw RegistryReply.unreadable(new IOException("ORCID refused the credentials this server holds, with "
-          + reply.status()));
+      throw reply.refusedDeployment(registryName(), "the credentials this server holds");
     }
     JsonNode jsonResponse = reply.json();
     JsonNode token = jsonResponse.get("access_token");

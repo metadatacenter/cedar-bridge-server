@@ -332,8 +332,17 @@ public class RegistryAnswerMatrixTest {
 
     JsonNode error = SharedErrorBody.of(response, expected);
     assertFalse(error.get("message").asText("").isBlank(), "the refusal says why: " + body);
-    if (answer == Answer.UNREADABLE || answer == Answer.NO_ANSWER || step.registryRequest().equals("token")) {
-      assertTrue(error.get("objects").isEmpty(), "no registry refusal to carry: " + body);
+    boolean token = step.registryRequest().equals("token");
+    if (answer == Answer.UNREADABLE || answer == Answer.NO_ANSWER || token) {
+      assertTrue(error.get("objects").isEmpty(), "no answer to the caller's own request to carry: " + body);
+      if (token && answer != Answer.UNREADABLE && answer != Answer.NO_ANSWER) {
+        // The registry refused the deployment before the caller's request was sent to it.
+        assertEquals("upstreamServerError", error.get("errorKey").asText(), body.toString());
+        assertEquals(answer.status, error.at("/parameters/upstreamStatusCode").asInt(), body.toString());
+        assertEquals(REGISTRIES.get(step.authority()), error.at("/parameters/upstreamService").asText(), body.toString());
+        assertEquals("ORCID answered HTTP " + answer.status + " to the credentials this server holds. This is a problem "
+            + "with the deployment or the registry rather than one the caller can resolve.", error.get("message").asText());
+      }
       return;
     }
 

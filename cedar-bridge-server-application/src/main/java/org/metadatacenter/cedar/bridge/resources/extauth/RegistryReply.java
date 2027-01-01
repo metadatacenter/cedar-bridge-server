@@ -5,7 +5,9 @@ import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ParseException;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.jspecify.annotations.Nullable;
+import org.metadatacenter.cedar.bridge.resources.UpstreamRefusal;
 import org.metadatacenter.constant.HttpConstants;
+import org.metadatacenter.error.CedarErrorKey;
 import org.metadatacenter.exception.CedarProcessingException;
 import org.metadatacenter.http.CedarResponseStatus;
 import org.metadatacenter.util.http.ProxyUtil;
@@ -114,12 +116,28 @@ final class RegistryReply {
 
   /** An answer that could not be read, which is a 502: the registry, not this server, failed. */
   static CedarProcessingException unreadable(Exception cause) {
-    CedarProcessingException failure = new UnreadableAnswer(cause);
+    CedarProcessingException failure = new UnreadableAnswer("The registry's answer could not be read", cause);
     failure.getErrorPack().status(CedarResponseStatus.BAD_GATEWAY);
     return failure;
   }
 
-  /** Whether a failure is, or was caused by, an answer the registry gave that could not be read. */
+  /**
+   * This refusal of a request the server made on the deployment's account, such as one for an access
+   * token. The caller's request never reached the registry, so whatever the status, the answer is a
+   * 502 that identifies the registry and the status, as a refusal of the caller's request does.
+   */
+  CedarProcessingException refusedDeployment(String registry, String request) {
+    CedarProcessingException failure = new UnreadableAnswer(registry + " answered HTTP " + status + " to " + request
+        + ". This is a problem with the deployment or the registry rather than one the caller can resolve.", null);
+    failure.getErrorPack()
+        .status(CedarResponseStatus.BAD_GATEWAY)
+        .errorKey(CedarErrorKey.UPSTREAM_SERVER_ERROR)
+        .parameter(UpstreamRefusal.STATUS_PARAMETER, status)
+        .parameter(UpstreamRefusal.SERVICE_PARAMETER, registry);
+    return failure;
+  }
+
+  /** Whether a failure is, or was caused by, an answer the registry gave that could not be used. */
   static boolean unreadableAnswer(Throwable failure) {
     for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
       if (cause instanceof UnreadableAnswer) {
@@ -129,10 +147,13 @@ final class RegistryReply {
     return false;
   }
 
-  /** The failure {@link #unreadable} raises, told apart from one that happened before any answer. */
+  /**
+   * The failure {@link #unreadable} and {@link #refusedDeployment} raise, told apart from one that
+   * happened before any answer.
+   */
   private static final class UnreadableAnswer extends CedarProcessingException {
-    UnreadableAnswer(Exception cause) {
-      super("The registry's answer could not be read", cause);
+    UnreadableAnswer(String message, @Nullable Exception cause) {
+      super(message, cause);
     }
   }
 }
